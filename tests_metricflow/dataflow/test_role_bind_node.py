@@ -45,7 +45,13 @@ def test_role_bind_node_outputs_no_measures_and_tags_dimensions(  # noqa: D103
     assert len(parent_set.simple_metric_input_instances) > 0
     assert len(output_set.simple_metric_input_instances) == 0
     assert len(output_set.entity_instances) == len(parent_set.entity_instances)
-    assert len(output_set.dimension_instances) == len(parent_set.dimension_instances) > 0
+    parent_dimension_names_without_key = [
+        instance.spec.element_name
+        for instance in parent_set.dimension_instances
+        if instance.spec.element_name != key_spec.element_name
+    ]
+    assert len(parent_dimension_names_without_key) < len(parent_set.dimension_instances)
+    assert [spec.element_name for spec in output_set.spec_set.dimension_specs] == parent_dimension_names_without_key
     assert all(spec.role == "x" for spec in output_set.spec_set.dimension_specs)
     assert all(spec.role == "x" for spec in output_set.spec_set.time_dimension_specs)
 
@@ -106,6 +112,7 @@ def test_where_filters_with_roles_are_not_pushed_down(  # noqa: D103
             time_grain=None,
             date_part=None,
             role=role,
+            role_key="score_kind" if role is not None else None,
         )
         return WhereFilterSpec(
             where_sql="grade = 'A'",

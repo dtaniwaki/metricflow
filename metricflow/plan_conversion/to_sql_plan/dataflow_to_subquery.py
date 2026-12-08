@@ -1128,6 +1128,11 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
             entity_instances=parent_instance_set.entity_instances,
         )
 
+        instance_pairs: List[Tuple[MdoInstance, MdoInstance]] = [
+            *dimension_pairs,
+            *time_dimension_pairs,
+            *((instance, instance) for instance in parent_instance_set.entity_instances),
+        ]
         select_columns = tuple(
             SqlSelectColumn(
                 expr=SqlColumnReferenceExpression.from_column_reference(
@@ -1135,11 +1140,7 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
                 ),
                 column_alias=output_instance.associated_column.column_name,
             )
-            for input_instance, output_instance in (
-                *dimension_pairs,
-                *time_dimension_pairs,
-                *((instance, instance) for instance in parent_instance_set.entity_instances),
-            )
+            for input_instance, output_instance in instance_pairs
         )
 
         where_expr = SqlComparisonExpression.create(

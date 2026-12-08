@@ -53,4 +53,6 @@ def test_roleable_only_excludes_the_role_key_dimension(role_manifest: SemanticMa
     )
 
     assert "listing__score_kind" not in annotated_specs
-    assert all(GroupByItemProperty.ROLEABLE in annotated_spec.property_set for annotated_spec in annotated_specs.values())
+    assert all(
+        GroupByItemProperty.ROLEABLE in annotated_spec.property_set for annotated_spec in annotated_specs.values()
+    )

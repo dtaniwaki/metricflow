@@ -16,7 +16,7 @@ _LOCATION = "Dimension('listing__grade', role='location')"
 
 
 @pytest.fixture
-def engine(
+def engine(  # noqa: D103
     create_source_tables: bool,
     sql_client: SqlClient,
     mf_engine_test_fixture_mapping: Mapping[SemanticManifestSetup, MetricFlowEngineTestFixture],
