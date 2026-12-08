@@ -3,11 +3,11 @@ from __future__ import annotations
 from typing import Optional
 
 import pytest
+
 from dbt_metricflow.cli.main import _role_annotation
+from metricflow.engine.models import Dimension
 from metricflow_semantic_interfaces.references import SemanticModelReference
 from metricflow_semantic_interfaces.type_enums import DimensionType
-
-from metricflow.engine.models import Dimension
 
 
 @pytest.mark.parametrize(

@@ -86,7 +86,9 @@ def test_dimension_with_role(sg_06_role_key_manifest_lookup: SemanticManifestLoo
 def test_unroled_input_does_not_see_role_only_items(  # noqa: D103
     sg_06_role_key_manifest_lookup: SemanticManifestLookup,
 ) -> None:
-    resolution = _resolve_for_querying(sg_06_role_key_manifest_lookup, ["bookings"], "Dimension('listing__score_value')")
+    resolution = _resolve_for_querying(
+        sg_06_role_key_manifest_lookup, ["bookings"], "Dimension('listing__score_value')"
+    )
 
     assert resolution.spec is None
     assert isinstance(resolution.issue_set.issues[0], NoMatchingItemsForSimpleMetric)
@@ -105,7 +107,9 @@ def test_item_that_does_not_need_the_role_for_the_join(  # noqa: D103
     assert GroupByItemProperty.ROLE_ONLY not in resolution.linkable_element_set.annotated_specs[0].property_set
 
 
-def test_time_dimension_with_grain_and_role(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_time_dimension_with_grain_and_role(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolution = _resolve_for_querying(
         sg_06_role_key_manifest_lookup, ["bookings"], "TimeDimension('listing__scored_at', 'month', role='peer')"
     )
@@ -113,12 +117,15 @@ def test_time_dimension_with_grain_and_role(sg_06_role_key_manifest_lookup: Sema
     spec = resolution.spec
     assert isinstance(spec, TimeDimensionSpec)
     assert spec.role == "peer"
+    assert spec.time_granularity is not None
     assert spec.time_granularity.base_granularity is TimeGranularity.MONTH
     assert spec.dunder_name == "listing__scored_at__month__peer"
     assert resolution.linkable_element_set.annotated_specs[0].role == "peer"
 
 
-def test_time_dimension_default_grain_with_role(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_time_dimension_default_grain_with_role(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolution = _resolve_for_querying(
         sg_06_role_key_manifest_lookup, ["bookings"], "TimeDimension('listing__scored_at', role='peer')"
     )
@@ -126,10 +133,13 @@ def test_time_dimension_default_grain_with_role(sg_06_role_key_manifest_lookup: 
     spec = resolution.spec
     assert isinstance(spec, TimeDimensionSpec)
     assert spec.role == "peer"
+    assert spec.time_granularity is not None
     assert spec.time_granularity.base_granularity is TimeGranularity.DAY
 
 
-def test_time_dimension_date_part_with_role(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_time_dimension_date_part_with_role(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolution = _resolve_for_querying(
         sg_06_role_key_manifest_lookup,
         ["bookings"],
@@ -142,7 +152,9 @@ def test_time_dimension_date_part_with_role(sg_06_role_key_manifest_lookup: Sema
     assert spec.date_part is DatePart.YEAR
 
 
-def test_role_on_last_hop_of_a_multi_hop_path(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_role_on_last_hop_of_a_multi_hop_path(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolution = _resolve_for_querying(
         sg_06_role_key_manifest_lookup,
         ["bookings"],
@@ -168,7 +180,9 @@ def test_role_with_two_metrics(sg_06_role_key_manifest_lookup: SemanticManifestL
     assert resolution.linkable_element_set.annotated_specs[0].role == "peer"
 
 
-def test_undeclared_role_values_are_accepted(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_undeclared_role_values_are_accepted(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     for role in ("never_declared", "another_one", "peer"):
         resolution = _resolve_for_querying(
             sg_06_role_key_manifest_lookup, ["bookings"], f"Dimension('listing__score_value', role='{role}')"
@@ -191,7 +205,9 @@ def test_declared_role_uses_its_own_entity_type(sg_06_role_key_manifest_lookup: 
     assert local_resolution.spec is not None and local_resolution.spec.role == "special"
 
 
-def test_role_and_no_role_resolve_to_different_specs(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_role_and_no_role_resolve_to_different_specs(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     with_role = _resolve_for_querying(
         sg_06_role_key_manifest_lookup, ["scores_recorded"], "Dimension('score__score_value', role='peer')"
     )
@@ -303,7 +319,9 @@ def test_error_role_on_group_by_metric(sg_06_role_key_manifest_lookup: SemanticM
     _assert_invalid_role(resolution, InvalidRoleReason.GROUP_BY_METRIC, "Dimension('listing__score_value'")
 
 
-def test_filter_resolution_returns_role_bearing_specs(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_filter_resolution_returns_role_bearing_specs(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolver, sink_node = _resolver(sg_06_role_key_manifest_lookup, ["bookings"])
     input_str = "Dimension('listing__score_value', role='peer')"
 
@@ -322,7 +340,9 @@ def test_filter_resolution_returns_role_bearing_specs(sg_06_role_key_manifest_lo
     assert resolution.linkable_element_set.annotated_specs[0].role == "peer"
 
 
-def test_filter_role_error_has_suggestions(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_filter_role_error_has_suggestions(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     resolver, sink_node = _resolver(sg_06_role_key_manifest_lookup, ["bookings"])
     input_str = "Dimension('listing__country', role='peer')"
 

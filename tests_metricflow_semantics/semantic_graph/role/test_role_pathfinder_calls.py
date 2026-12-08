@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any, Sequence
+from typing import Sequence
 
 import pytest
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
@@ -20,18 +20,18 @@ class _PathfinderCallCounter:
 
 
 @pytest.fixture
-def pathfinder_call_counter(monkeypatch: pytest.MonkeyPatch) -> Iterator[_PathfinderCallCounter]:
+def pathfinder_call_counter(monkeypatch: pytest.MonkeyPatch) -> Iterator[_PathfinderCallCounter]:  # noqa: D103
     counter = _PathfinderCallCounter()
     original_find_paths_dfs = MetricFlowPathfinder.find_paths_dfs
     original_find_descendants = MetricFlowPathfinder.find_descendants
 
-    def _counting_find_paths_dfs(self: Any, *args: Any, **kwargs: Any) -> Any:
+    def _counting_find_paths_dfs(self: object, *args: object, **kwargs: object) -> object:
         counter.call_count += 1
-        return original_find_paths_dfs(self, *args, **kwargs)
+        return original_find_paths_dfs(self, *args, **kwargs)  # type: ignore[arg-type, misc, type-var]
 
-    def _counting_find_descendants(self: Any, *args: Any, **kwargs: Any) -> Any:
+    def _counting_find_descendants(self: object, *args: object, **kwargs: object) -> object:
         counter.call_count += 1
-        return original_find_descendants(self, *args, **kwargs)
+        return original_find_descendants(self, *args, **kwargs)  # type: ignore[arg-type, misc, type-var]
 
     monkeypatch.setattr(MetricFlowPathfinder, "find_paths_dfs", _counting_find_paths_dfs)
     monkeypatch.setattr(MetricFlowPathfinder, "find_descendants", _counting_find_descendants)
