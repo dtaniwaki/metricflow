@@ -4,6 +4,7 @@ import logging
 from functools import cached_property
 
 from metricflow_semantics.model.semantics.metric_lookup import MetricLookup
+from metricflow_semantics.model.semantics.role_lookup import RoleLookup
 from metricflow_semantics.model.semantics.semantic_model_lookup import SemanticModelLookup
 from metricflow_semantics.semantic_graph.attribute_resolution.recipe_writer_path import (
     AttributeRecipeWriterPath,
@@ -66,6 +67,10 @@ class SemanticManifestLookup:
     @property
     def metric_lookup(self) -> MetricLookup:  # noqa: D102
         return self._metric_lookup
+
+    @property
+    def role_lookup(self) -> RoleLookup:  # noqa: D102
+        return self._manifest_object_lookup.role_lookup
 
     @cached_property
     def manifest_object_lookup(self) -> ManifestObjectLookup:  # noqa: D102

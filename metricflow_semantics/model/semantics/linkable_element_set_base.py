@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import logging
 import typing
@@ -122,6 +123,16 @@ class AnnotatedSpec(SerializableDataclass):
     # The key dimension that defines the roles of this item. Set when the item accepts a role.
     role_key: Optional[str] = None
 
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.role is not None and self.role_key is None:
+            raise ValueError(
+                LazyFormat(
+                    "A role can only be bound to an item that has a role key.",
+                    element_name=self.element_name,
+                    role=self.role,
+                )
+            )
+
     @staticmethod
     def create(  # noqa: D102
         element_type: LinkableElementType,
@@ -201,6 +212,7 @@ class AnnotatedSpec(SerializableDataclass):
                     metric_subquery_entity_links=None,
                     time_grain=descriptor.time_grain,
                     date_part=descriptor.date_part,
+                    role_key=descriptor.role_key,
                 )
             )
         elif element_type is LinkableElementType.METRIC:
@@ -274,6 +286,10 @@ class AnnotatedSpec(SerializableDataclass):
             )
         else:
             assert_values_exhausted(element_type)
+
+    def with_role(self, role: Optional[str]) -> AnnotatedSpec:
+        """Return a copy of this item with the given role bound to it."""
+        return dataclasses.replace(self, role=role)
 
     @cached_property
     def property_set(self) -> FrozenOrderedSet[GroupByItemProperty]:  # noqa: D102

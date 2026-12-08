@@ -108,11 +108,12 @@ class SemanticGraphGroupByItemSetResolver(GroupByItemSetResolver):
             local_model_trie = self._simple_resolver_limit_one_model.resolve_trie(
                 source_nodes, set_filter
             ).dunder_name_trie
-            group_by_metric_trie = self._group_by_metric_resolver.resolve_trie(
-                source_nodes, set_filter
-            ).dunder_name_trie
             tries_to_union.append(local_model_trie)
-            tries_to_union.append(group_by_metric_trie)
+            # A role cannot be bound to a group-by metric.
+            if set_filter is None or set_filter.role_class is None:
+                tries_to_union.append(
+                    self._group_by_metric_resolver.resolve_trie(source_nodes, set_filter).dunder_name_trie
+                )
 
         metric_time_trie = self._simple_resolver.resolve_trie(self._metric_time_node_set, set_filter).dunder_name_trie
 
@@ -213,6 +214,11 @@ class SemanticGraphGroupByItemSetResolver(GroupByItemSetResolver):
             )
 
         simple_trie = self._simple_resolver.resolve_trie(source_nodes, set_filter).dunder_name_trie
+        if set_filter is not None and set_filter.role_class is not None:
+            role_result = GroupByItemSet.create_from_trie(simple_trie)
+            return self._result_cache_for_common_set.set_and_get(
+                cache_key, role_result, weight=self._result_cache_weight(role_result)
+            )
         group_by_metric_trie = self._group_by_metric_resolver.resolve_trie(source_nodes, set_filter).dunder_name_trie
 
         result = GroupByItemSet.create_from_trie(simple_trie, group_by_metric_trie)

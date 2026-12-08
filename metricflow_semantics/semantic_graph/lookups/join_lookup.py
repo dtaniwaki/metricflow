@@ -10,6 +10,7 @@ from metricflow_semantics.model.semantics.entity_join_validity import (
     EntityJoinType,
     EntityJoinValidator,
 )
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import ManifestObjectLookup
 from metricflow_semantics.semantic_graph.model_id import SemanticModelId
 from metricflow_semantics.toolkit.collections.ordered_set import MutableOrderedSet, OrderedSet
@@ -30,6 +31,17 @@ class JoinModelOnRightDescriptor:
     join_type: EntityJoinType
 
 
+@fast_frozen_dataclass()
+class RoleOnlyJoinDescriptor:
+    """How to join a semantic model with a role key, using an entity type that is only valid inside a role."""
+
+    entity_name: str
+    right_entity_name: str
+    # The role-value class that the entity type applies to.
+    role_class: RoleEquivalenceClass
+    join_type: EntityJoinType
+
+
 class SemanticModelJoinLookup:
     """Lookup for valid joins between semantic models."""
 
@@ -37,6 +49,7 @@ class SemanticModelJoinLookup:
     def __init__(self, manifest_object_lookup: ManifestObjectLookup) -> None:
         self._model_id_to_lookup = manifest_object_lookup.model_id_to_lookup
         self._entity_identity_to_model_ids = manifest_object_lookup.entity_identity_to_model_ids
+        self._role_lookup = manifest_object_lookup.role_lookup
 
     @cached_property
     def valid_join_to_entity_types(self) -> OrderedSet[EntityType]:
@@ -94,3 +107,78 @@ class SemanticModelJoinLookup:
                         )
                     )
         return right_model_id_to_join_descriptors
+
+    def get_role_only_join_descriptors(
+        self, left_model_id: SemanticModelId
+    ) -> Mapping[SemanticModelId, OrderedSet[RoleOnlyJoinDescriptor]]:
+        """Return descriptors for joins that are only valid with the entity types that a role provides.
+
+        Joins that are valid without a role are not included as they are returned by
+        `get_join_model_on_right_descriptors`.
+        """
+        right_model_id_to_descriptors: dict[SemanticModelId, MutableOrderedSet[RoleOnlyJoinDescriptor]] = defaultdict(
+            MutableOrderedSet
+        )
+        role_lookup = self._role_lookup
+        left_model_lookup = self._model_id_to_lookup[left_model_id]
+        left_model_has_validity_dimensions = self._model_id_to_has_validity_dimensions[left_model_id]
+        for entity in left_model_lookup.semantic_model.entities:
+            for right_model_id in self._entity_identity_to_model_ids[entity.identity]:
+                if right_model_id == left_model_id:
+                    continue
+                right_model_name = right_model_id.model_name
+                if role_lookup.role_key_dimension(right_model_name) is None:
+                    continue
+                right_model_lookup = self._model_id_to_lookup[right_model_id]
+                right_model_has_validity_dimension = self._model_id_to_has_validity_dimensions[right_model_id]
+                left_endpoint = EntityJoinEndpoint(
+                    entity_type=entity.type,
+                    has_validity_dimensions=left_model_has_validity_dimensions,
+                )
+                for right_entity_name in right_model_lookup.entity_lookup.entity_identity_to_names[entity.identity]:
+                    declared_right_endpoint = EntityJoinEndpoint(
+                        entity_type=right_model_lookup.entity_lookup.entity_name_to_type[right_entity_name],
+                        has_validity_dimensions=right_model_has_validity_dimension,
+                    )
+                    if EntityJoinValidator.evaluate(left=left_endpoint, right=declared_right_endpoint) is not None:
+                        continue
+                    for role_class in role_lookup.equivalence_classes:
+                        join_type = EntityJoinValidator.evaluate(
+                            left=left_endpoint,
+                            right=EntityJoinEndpoint(
+                                entity_type=role_lookup.role_context_entity_type(
+                                    right_model_name, right_entity_name, role_class.declared_role
+                                ),
+                                has_validity_dimensions=right_model_has_validity_dimension,
+                            ),
+                        )
+                        if join_type is None:
+                            continue
+                        right_model_id_to_descriptors[right_model_id].add(
+                            RoleOnlyJoinDescriptor(
+                                entity_name=entity.name,
+                                right_entity_name=right_entity_name,
+                                role_class=role_class,
+                                join_type=join_type,
+                            )
+                        )
+        return right_model_id_to_descriptors
+
+    def get_role_only_local_entities(self, model_id: SemanticModelId) -> Mapping[RoleEquivalenceClass, OrderedSet[str]]:
+        """Return the entities that let a model's own dimensions be queried, but only inside a role.
+
+        These are the entities that can be on the right side of a join in a role, but not outside of it.
+        """
+        role_lookup = self._role_lookup
+        model_name = model_id.model_name
+        result: dict[RoleEquivalenceClass, MutableOrderedSet[str]] = defaultdict(MutableOrderedSet)
+        if role_lookup.role_key_dimension(model_name) is None:
+            return result
+        for entity in self._model_id_to_lookup[model_id].semantic_model.entities:
+            if entity.type in self.valid_join_to_entity_types:
+                continue
+            for role_class in role_lookup.equivalence_classes:
+                role_type = role_lookup.role_context_entity_type(model_name, entity.name, role_class.declared_role)
+                if role_type in self.valid_join_to_entity_types:
+                    result[role_class].add(entity.name)
+        return result

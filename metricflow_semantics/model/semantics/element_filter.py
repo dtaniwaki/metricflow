@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import FrozenSet, Iterable, Optional
 
 from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.toolkit.dataclass_helpers import fast_frozen_dataclass
 from metricflow_semantics.toolkit.merger import Mergeable
 from typing_extensions import Self, override
@@ -16,17 +17,21 @@ class GroupByItemSetFilter(Mergeable):
     element_name_allowlist: Optional[FrozenSet[str]] = None
     any_properties_allowlist: FrozenSet[GroupByItemProperty] = GroupByItemProperty.all_properties()
     any_properties_denylist: FrozenSet[GroupByItemProperty] = frozenset()
+    # If set, items that need the entity types that a role in this class provides are included.
+    role_class: Optional[RoleEquivalenceClass] = None
 
     @staticmethod
     def create(  # noqa: D102
         element_name_allowlist: Optional[Iterable[str]] = None,
         any_properties_allowlist: Iterable[GroupByItemProperty] = GroupByItemProperty.all_properties(),
         any_properties_denylist: Iterable[GroupByItemProperty] = frozenset(),
+        role_class: Optional[RoleEquivalenceClass] = None,
     ) -> GroupByItemSetFilter:
         return GroupByItemSetFilter(
             element_name_allowlist=frozenset(element_name_allowlist) if element_name_allowlist is not None else None,
             any_properties_allowlist=frozenset(any_properties_allowlist),
             any_properties_denylist=frozenset(any_properties_denylist),
+            role_class=role_class,
         )
 
     def copy(
@@ -46,6 +51,7 @@ class GroupByItemSetFilter(Mergeable):
             any_properties_denylist=any_properties_denylist
             if any_properties_denylist is not None
             else self.any_properties_denylist,
+            role_class=self.role_class,
         )
 
     @override
@@ -60,6 +66,7 @@ class GroupByItemSetFilter(Mergeable):
             element_name_allowlist=element_names,
             any_properties_allowlist=self.any_properties_allowlist.union(other.any_properties_allowlist),
             any_properties_denylist=self.any_properties_denylist.union(other.any_properties_denylist),
+            role_class=self.role_class if self.role_class is not None else other.role_class,
         )
 
     @classmethod
@@ -73,6 +80,7 @@ class GroupByItemSetFilter(Mergeable):
             element_name_allowlist=None,
             any_properties_denylist=self.any_properties_denylist,
             any_properties_allowlist=self.any_properties_allowlist,
+            role_class=self.role_class,
         )
 
     def allow(self, element_name: Optional[str], element_properties: Optional[Iterable[GroupByItemProperty]]) -> bool:
