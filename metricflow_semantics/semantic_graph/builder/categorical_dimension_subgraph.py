@@ -41,12 +41,12 @@ class CategoricalDimensionSubgraphGenerator(SemanticSubgraphGenerator):
         for lookup in self._manifest_object_lookup.model_object_lookups:
             self._add_edges_for_model(lookup, edge_list)
 
-    def _get_nodes_for_categorical_dimensions(self, lookup: ModelObjectLookup) -> list[AttributeNode]:
-        attribute_nodes: list[AttributeNode] = []
+    def _get_named_nodes_for_categorical_dimensions(self, lookup: ModelObjectLookup) -> list[tuple[str, AttributeNode]]:
+        attribute_nodes: list[tuple[str, AttributeNode]] = []
 
         for dimension in lookup.semantic_model.dimensions:
             if dimension.type is DimensionType.CATEGORICAL:
-                attribute_nodes.append(CategoricalDimensionAttributeNode.get_instance(dimension.name))
+                attribute_nodes.append((dimension.name, CategoricalDimensionAttributeNode.get_instance(dimension.name)))
             elif dimension.type is DimensionType.TIME:
                 pass
             else:
@@ -69,7 +69,7 @@ class CategoricalDimensionSubgraphGenerator(SemanticSubgraphGenerator):
     ) -> None:
         """Add edges from the given node to the categorical dimensions of the model."""
         role_key_dimension = self._manifest_object_lookup.role_lookup.role_key_dimension(lookup.semantic_model.name)
-        recipe_step = (
+        roleable_recipe_step = (
             AttributeRecipeStep(
                 add_properties=(GroupByItemProperty.ROLEABLE,),
                 set_role_key=role_key_dimension,
@@ -82,8 +82,9 @@ class CategoricalDimensionSubgraphGenerator(SemanticSubgraphGenerator):
                 EntityAttributeEdge.create(
                     tail_node=semantic_model_node,
                     head_node=attribute_node,
-                    recipe_step=recipe_step,
+                    # The role key dimension is always equal to the role, so it does not accept a role.
+                    recipe_step=None if attribute_name == role_key_dimension else roleable_recipe_step,
                 )
-                for attribute_node in self._get_nodes_for_categorical_dimensions(lookup)
+                for attribute_name, attribute_node in self._get_named_nodes_for_categorical_dimensions(lookup)
             ]
         )

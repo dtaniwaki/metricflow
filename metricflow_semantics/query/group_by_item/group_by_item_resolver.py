@@ -118,15 +118,13 @@ class GroupByItemResolver:
         common grain is returned, unless the spec is metric_time, in which case the default grain is returned.
         """
         role = spec_pattern.role
-        push_down_visitor = _PushDownGroupByItemCandidatesVisitor(
-            manifest_lookup=self._manifest_lookup,
+        push_down_result = self._push_down(
+            resolution_node=self._resolution_dag.sink_node,
             source_spec_patterns=(spec_pattern.without_role(), NoGroupByMetricPattern()),
-            group_by_item_resolver=self,
             suggestion_generator=suggestion_generator,
+            filter_location=None,
             role=role,
         )
-
-        push_down_result: PushDownResult = self._resolution_dag.sink_node.accept(push_down_visitor)
 
         if push_down_result.candidate_set.num_candidates == 0:
             return GroupByItemResolution(
@@ -193,16 +191,13 @@ class GroupByItemResolver:
         )
 
         role = spec_pattern.role
-        push_down_visitor = _PushDownGroupByItemCandidatesVisitor(
-            manifest_lookup=self._manifest_lookup,
+        push_down_result = self._push_down(
+            resolution_node=resolution_node,
             source_spec_patterns=(spec_pattern.without_role(),),
-            group_by_item_resolver=self,
             suggestion_generator=suggestion_generator,
             filter_location=filter_location,
             role=role,
         )
-
-        push_down_result: PushDownResult = resolution_node.accept(push_down_visitor)
 
         for candidate_filter in (
             # Default pattern must come first to avoid removing default grain options prematurely.
@@ -238,6 +233,38 @@ class GroupByItemResolver:
             suggestion_generator=suggestion_generator,
             resolution_node=resolution_node,
         )
+
+    def _push_down(
+        self,
+        resolution_node: GroupByItemResolutionNode,
+        source_spec_patterns: Sequence[SpecPattern],
+        suggestion_generator: Optional[QueryItemSuggestionGenerator],
+        filter_location: Optional[WhereFilterLocation],
+        role: Optional[str],
+    ) -> PushDownResult:
+        """Push the candidates matching the patterns to the given node.
+
+        With a role, the items that accept one are the only candidates so that an item with the same name from a
+        semantic model without a role key does not make the match ambiguous. If none of them match, the items that
+        do not accept a role are considered so that the issue can say why the role can't be bound.
+        """
+        push_down_result: Optional[PushDownResult] = None
+        for roleable_only in (True, False) if role is not None else (False,):
+            push_down_result = resolution_node.accept(
+                _PushDownGroupByItemCandidatesVisitor(
+                    manifest_lookup=self._manifest_lookup,
+                    source_spec_patterns=source_spec_patterns,
+                    group_by_item_resolver=self,
+                    suggestion_generator=suggestion_generator,
+                    filter_location=filter_location,
+                    role=role,
+                    roleable_only=roleable_only,
+                )
+            )
+            if push_down_result.candidate_set.num_candidates > 0:
+                break
+        assert push_down_result is not None
+        return push_down_result
 
     def _resolution_for_single_candidate(
         self,
@@ -336,6 +363,7 @@ class GroupByItemResolver:
             group_by_item_resolver=self,
             suggestion_generator=None,
             role=role,
+            roleable_only=role is not None,
         )
 
         push_down_result: PushDownResult = resolution_node.accept(push_down_visitor)

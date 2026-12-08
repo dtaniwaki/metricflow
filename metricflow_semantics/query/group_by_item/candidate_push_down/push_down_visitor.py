@@ -151,6 +151,7 @@ class _PushDownGroupByItemCandidatesVisitor(GroupByItemResolutionNodeVisitor[Pus
         source_spec_patterns: Sequence[SpecPattern] = (),
         filter_location: Optional[WhereFilterLocation] = None,
         role: Optional[str] = None,
+        roleable_only: bool = False,
     ) -> None:
         """Initializer.
 
@@ -163,6 +164,7 @@ class _PushDownGroupByItemCandidatesVisitor(GroupByItemResolutionNodeVisitor[Pus
             GroupByItemProperty).
             filter_location: If resolving a where filter item, where this filter was defined.
             role: If set, the patterns are matched against the items that are available when this role is bound.
+            roleable_only: If set, only the items that accept a role are candidates.
         """
         self._semantic_manifest_lookup = manifest_lookup
         self._source_spec_patterns = tuple(source_spec_patterns)
@@ -172,6 +174,7 @@ class _PushDownGroupByItemCandidatesVisitor(GroupByItemResolutionNodeVisitor[Pus
         self._group_by_item_resolver_for_query = group_by_item_resolver
         self._role_class = manifest_lookup.role_lookup.equivalence_class_of(role) if role is not None else None
         self._role = role
+        self._roleable_only = roleable_only
 
     @override
     def visit_simple_metric_node(self, node: SimpleMetricGroupByItemSourceNode) -> PushDownResult:
@@ -182,7 +185,7 @@ class _PushDownGroupByItemCandidatesVisitor(GroupByItemResolutionNodeVisitor[Pus
             group_by_item_set = self._semantic_manifest_lookup.metric_lookup.get_common_group_by_items(
                 metric_references=(node.metric_reference,),
                 # The filter should allow everything, except for the ones blocked by the spec patterns.
-                set_filter=GroupByItemSetFilter.create(role_class=self._role_class).merge(
+                set_filter=GroupByItemSetFilter.create(role_class=self._role_class, roleable_only=self._roleable_only).merge(
                     GroupByItemSetFilter.merge_iterable(
                         spec_pattern.element_pre_filter for spec_pattern in self._source_spec_patterns
                     ),
@@ -454,7 +457,7 @@ class _PushDownGroupByItemCandidatesVisitor(GroupByItemResolutionNodeVisitor[Pus
             # This is a case for distinct dimension values from semantic models.
             candidate_group_by_items = (
                 self._semantic_manifest_lookup.metric_lookup.get_group_by_items_for_distinct_values_query(
-                    set_filter=GroupByItemSetFilter.create(role_class=self._role_class)
+                    set_filter=GroupByItemSetFilter.create(role_class=self._role_class, roleable_only=self._roleable_only)
                 )
             )
             logger.debug(LazyFormat("Retrieved candidates", candidate_group_by_items=candidate_group_by_items))

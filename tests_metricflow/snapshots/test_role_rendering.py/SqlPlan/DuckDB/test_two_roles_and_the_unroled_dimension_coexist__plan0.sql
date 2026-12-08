@@ -193,21 +193,43 @@ FROM (
             FROM (
               -- Bind Role: cleanliness
               SELECT
-                subq_6.score_kind AS score_kind__cleanliness
-                , subq_6.grade AS grade__cleanliness
-                , subq_6.score__score_kind AS score__score_kind__cleanliness
+                subq_6.grade AS grade__cleanliness
+                , subq_6.grade AS subject__grade__cleanliness
+                , subq_6.grade AS listing__grade__cleanliness
                 , subq_6.score__grade AS score__grade__cleanliness
                 , subq_6.scored_at__day AS scored_at__day__cleanliness
+                , subq_6.scored_at__day AS subject__scored_at__day__cleanliness
+                , subq_6.scored_at__day AS listing__scored_at__day__cleanliness
                 , subq_6.scored_at__week AS scored_at__week__cleanliness
+                , subq_6.scored_at__week AS subject__scored_at__week__cleanliness
+                , subq_6.scored_at__week AS listing__scored_at__week__cleanliness
                 , subq_6.scored_at__month AS scored_at__month__cleanliness
+                , subq_6.scored_at__month AS subject__scored_at__month__cleanliness
+                , subq_6.scored_at__month AS listing__scored_at__month__cleanliness
                 , subq_6.scored_at__quarter AS scored_at__quarter__cleanliness
+                , subq_6.scored_at__quarter AS subject__scored_at__quarter__cleanliness
+                , subq_6.scored_at__quarter AS listing__scored_at__quarter__cleanliness
                 , subq_6.scored_at__year AS scored_at__year__cleanliness
+                , subq_6.scored_at__year AS subject__scored_at__year__cleanliness
+                , subq_6.scored_at__year AS listing__scored_at__year__cleanliness
                 , subq_6.scored_at__extract_year AS scored_at__extract_year__cleanliness
+                , subq_6.scored_at__extract_year AS subject__scored_at__extract_year__cleanliness
+                , subq_6.scored_at__extract_year AS listing__scored_at__extract_year__cleanliness
                 , subq_6.scored_at__extract_quarter AS scored_at__extract_quarter__cleanliness
+                , subq_6.scored_at__extract_quarter AS subject__scored_at__extract_quarter__cleanliness
+                , subq_6.scored_at__extract_quarter AS listing__scored_at__extract_quarter__cleanliness
                 , subq_6.scored_at__extract_month AS scored_at__extract_month__cleanliness
+                , subq_6.scored_at__extract_month AS subject__scored_at__extract_month__cleanliness
+                , subq_6.scored_at__extract_month AS listing__scored_at__extract_month__cleanliness
                 , subq_6.scored_at__extract_day AS scored_at__extract_day__cleanliness
+                , subq_6.scored_at__extract_day AS subject__scored_at__extract_day__cleanliness
+                , subq_6.scored_at__extract_day AS listing__scored_at__extract_day__cleanliness
                 , subq_6.scored_at__extract_dow AS scored_at__extract_dow__cleanliness
+                , subq_6.scored_at__extract_dow AS subject__scored_at__extract_dow__cleanliness
+                , subq_6.scored_at__extract_dow AS listing__scored_at__extract_dow__cleanliness
                 , subq_6.scored_at__extract_doy AS scored_at__extract_doy__cleanliness
+                , subq_6.scored_at__extract_doy AS subject__scored_at__extract_doy__cleanliness
+                , subq_6.scored_at__extract_doy AS listing__scored_at__extract_doy__cleanliness
                 , subq_6.score__scored_at__day AS score__scored_at__day__cleanliness
                 , subq_6.score__scored_at__week AS score__scored_at__week__cleanliness
                 , subq_6.score__scored_at__month AS score__scored_at__month__cleanliness
@@ -273,21 +295,43 @@ FROM (
             FROM (
               -- Bind Role: location
               SELECT
-                subq_9.score_kind AS score_kind__location
-                , subq_9.grade AS grade__location
-                , subq_9.score__score_kind AS score__score_kind__location
+                subq_9.grade AS grade__location
+                , subq_9.grade AS subject__grade__location
+                , subq_9.grade AS listing__grade__location
                 , subq_9.score__grade AS score__grade__location
                 , subq_9.scored_at__day AS scored_at__day__location
+                , subq_9.scored_at__day AS subject__scored_at__day__location
+                , subq_9.scored_at__day AS listing__scored_at__day__location
                 , subq_9.scored_at__week AS scored_at__week__location
+                , subq_9.scored_at__week AS subject__scored_at__week__location
+                , subq_9.scored_at__week AS listing__scored_at__week__location
                 , subq_9.scored_at__month AS scored_at__month__location
+                , subq_9.scored_at__month AS subject__scored_at__month__location
+                , subq_9.scored_at__month AS listing__scored_at__month__location
                 , subq_9.scored_at__quarter AS scored_at__quarter__location
+                , subq_9.scored_at__quarter AS subject__scored_at__quarter__location
+                , subq_9.scored_at__quarter AS listing__scored_at__quarter__location
                 , subq_9.scored_at__year AS scored_at__year__location
+                , subq_9.scored_at__year AS subject__scored_at__year__location
+                , subq_9.scored_at__year AS listing__scored_at__year__location
                 , subq_9.scored_at__extract_year AS scored_at__extract_year__location
+                , subq_9.scored_at__extract_year AS subject__scored_at__extract_year__location
+                , subq_9.scored_at__extract_year AS listing__scored_at__extract_year__location
                 , subq_9.scored_at__extract_quarter AS scored_at__extract_quarter__location
+                , subq_9.scored_at__extract_quarter AS subject__scored_at__extract_quarter__location
+                , subq_9.scored_at__extract_quarter AS listing__scored_at__extract_quarter__location
                 , subq_9.scored_at__extract_month AS scored_at__extract_month__location
+                , subq_9.scored_at__extract_month AS subject__scored_at__extract_month__location
+                , subq_9.scored_at__extract_month AS listing__scored_at__extract_month__location
                 , subq_9.scored_at__extract_day AS scored_at__extract_day__location
+                , subq_9.scored_at__extract_day AS subject__scored_at__extract_day__location
+                , subq_9.scored_at__extract_day AS listing__scored_at__extract_day__location
                 , subq_9.scored_at__extract_dow AS scored_at__extract_dow__location
+                , subq_9.scored_at__extract_dow AS subject__scored_at__extract_dow__location
+                , subq_9.scored_at__extract_dow AS listing__scored_at__extract_dow__location
                 , subq_9.scored_at__extract_doy AS scored_at__extract_doy__location
+                , subq_9.scored_at__extract_doy AS subject__scored_at__extract_doy__location
+                , subq_9.scored_at__extract_doy AS listing__scored_at__extract_doy__location
                 , subq_9.score__scored_at__day AS score__scored_at__day__location
                 , subq_9.score__scored_at__week AS score__scored_at__week__location
                 , subq_9.score__scored_at__month AS score__scored_at__month__location

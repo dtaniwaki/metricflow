@@ -15,35 +15,18 @@ WITH rss_36015_cte AS (
   FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
 )
 
-, rb_0_cte AS (
+SELECT
+  subq_11.listing__grade__cleanliness AS listing__grade__cleanliness
+  , subq_14.grade__location AS listing__grade__location
+FROM (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: cleanliness
   SELECT
-    grade AS grade__cleanliness
+    grade AS listing__grade__cleanliness
     , listing
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
-)
-
-SELECT
-  subq_15.grade__cleanliness AS listing__grade__cleanliness
-  , subq_18.grade__location AS listing__grade__location
-FROM (
-  -- Read From CTE For node_id=rb_0
-  SELECT
-    listing
-  FROM rb_0_cte
-) subq_13
-LEFT OUTER JOIN (
-  -- Read From CTE For node_id=rb_0
-  -- Select: ['grade__cleanliness', 'listing']
-  SELECT
-    listing
-    , grade__cleanliness
-  FROM rb_0_cte
-) subq_15
-ON
-  subq_13.listing = subq_15.listing
+) subq_11
 LEFT OUTER JOIN (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: location
@@ -53,9 +36,9 @@ LEFT OUTER JOIN (
     , grade AS grade__location
   FROM rss_36015_cte
   WHERE score_kind = 'location'
-) subq_18
+) subq_14
 ON
-  subq_13.listing = subq_18.listing
+  subq_11.listing = subq_14.listing
 GROUP BY
-  subq_15.grade__cleanliness
-  , subq_18.grade__location
+  subq_11.listing__grade__cleanliness
+  , subq_14.grade__location

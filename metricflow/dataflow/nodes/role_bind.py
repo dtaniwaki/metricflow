@@ -17,7 +17,7 @@ class RoleBindNode(DataflowPlanNode):
     """Restrict the input to the rows where the key dimension equals the role, and tag its dimensions with the role.
 
     The output has no simple-metric inputs. Dimension and time dimension instances are re-specced to carry the role,
-    while entity instances are kept as-is.
+    while entity instances are kept as-is. The key dimension is not in the output as it always equals the role.
 
     Attributes:
         key_dimension_spec: The dimension whose value selects the role.
