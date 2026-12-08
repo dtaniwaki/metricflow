@@ -193,4 +193,4 @@ def test_annotated_spec_role() -> None:  # noqa: D103
     with pytest.raises(RuntimeError, match="incompatible fields"):
         annotated.merge(_annotated(None, "kind"))
     with pytest.raises(RuntimeError, match="incompatible fields"):
-        annotated.merge(_annotated("cleanliness", None))
+        annotated.merge(_annotated("cleanliness", "other_kind"))
