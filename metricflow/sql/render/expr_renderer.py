@@ -193,9 +193,14 @@ class DefaultSqlExpressionRenderer(SqlExpressionRenderer):
             bind_parameter_set=SqlBindParameterSet(),
         )
 
+    @staticmethod
+    def escape_string_literal_value(value: str) -> str:
+        """Escape the value so that it can be placed between single quotes in this SQL dialect."""
+        return value.replace("'", "''")
+
     def visit_string_literal_expr(self, node: SqlStringLiteralExpression) -> SqlExpressionRenderResult:  # noqa: D102
         return SqlExpressionRenderResult(
-            sql=f"'{node.literal_value}'",
+            sql=f"'{self.escape_string_literal_value(node.literal_value)}'",
             bind_parameter_set=SqlBindParameterSet(),
         )
 

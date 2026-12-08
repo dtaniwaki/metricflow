@@ -28,6 +28,11 @@ class RedshiftSqlExpressionRenderer(DefaultSqlExpressionRenderer):
 
     sql_engine = SqlEngine.REDSHIFT
 
+    @staticmethod
+    @override
+    def escape_string_literal_value(value: str) -> str:
+        return value.replace("\\", "\\\\").replace("'", "''")
+
     @property
     @override
     def double_data_type(self) -> str:
