@@ -3,17 +3,15 @@ from __future__ import annotations
 from typing import Dict, Sequence
 
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
-from metricflow_semantics.model.semantics.semantic_model_join_evaluator import (
-    SemanticModelEntityJoinType,
-    SemanticModelJoinEvaluator,
-)
+from metricflow_semantics.model.semantics.entity_join_validity import EntityJoinType, EntityJoinValidator
+from metricflow_semantics.model.semantics.semantic_model_join_evaluator import SemanticModelJoinEvaluator
 
 from metricflow_semantic_interfaces.enum_extension import assert_values_exhausted
 from metricflow_semantic_interfaces.protocols.entity import EntityType
 from metricflow_semantic_interfaces.references import EntityReference, SemanticModelReference
 
 
-def _get_join_types_for_entity_type(entity_type: EntityType) -> Sequence[SemanticModelEntityJoinType]:
+def _get_join_types_for_entity_type(entity_type: EntityType) -> Sequence[EntityJoinType]:
     """Exhaustively evaluate entity types and return a sequence of all possible join type pairs.
 
     The exhaustive conditional statically enforces that every entity type is handled on the left.
@@ -26,8 +24,7 @@ def _get_join_types_for_entity_type(entity_type: EntityType) -> Sequence[Semanti
         or entity_type is EntityType.NATURAL
     ):
         join_types = tuple(
-            SemanticModelEntityJoinType(left_entity_type=entity_type, right_entity_type=join_type)
-            for join_type in EntityType
+            EntityJoinType(left_entity_type=entity_type, right_entity_type=join_type) for join_type in EntityType
         )
         return join_types
     else:
@@ -40,9 +37,7 @@ def test_join_type_coverage() -> None:
     This will prevent surprise RuntimeErrors in production by raising static exceptions for unhandled entity types
     and triggering a test failure for types which are handled in a non-exhaustive fashion
     """
-    all_join_types = set(
-        SemanticModelJoinEvaluator._INVALID_ENTITY_JOINS + SemanticModelJoinEvaluator._VALID_ENTITY_JOINS
-    )
+    all_join_types = set(EntityJoinValidator._INVALID_ENTITY_JOINS | EntityJoinValidator._VALID_ENTITY_JOINS)
     for entity_type in EntityType:
         join_types = _get_join_types_for_entity_type(entity_type=entity_type)
         for join_type in join_types:
