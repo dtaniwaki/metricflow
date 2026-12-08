@@ -91,15 +91,29 @@ def test_role_only_join_is_allowed_with_role(  # noqa: D103
 ) -> None:
     annotated_specs = _annotated_specs_by_name(sg_06_role_key_manifest_lookup, "bookings", with_role_class=True)
 
-    for dunder_name in ("listing__score_value", "listing__score_kind", "listing__scored_at__day"):
+    for dunder_name in ("listing__score_value", "listing__scored_at__day"):
         annotated_spec = annotated_specs[dunder_name]
         assert GroupByItemProperty.ROLE_ONLY in annotated_spec.property_set, dunder_name
         assert GroupByItemProperty.ROLEABLE in annotated_spec.property_set, dunder_name
         assert annotated_spec.role_key == "score_kind", dunder_name
+
+    key_dimension_spec = annotated_specs["listing__score_kind"]
+    assert GroupByItemProperty.ROLE_ONLY in key_dimension_spec.property_set
     assert annotated_specs["listing__score_value"].origin_semantic_model_names == ("listing_scores_source",)
 
     # Items that do not need a role are in the set, but are not marked as needing one.
     assert GroupByItemProperty.ROLE_ONLY not in annotated_specs["listing__country"].property_set
+
+
+def test_role_key_dimension_is_not_roleable(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:
+    """A roled key dimension would always equal the role."""
+    for with_role_class in (False, True):
+        annotated_specs = _annotated_specs_by_name(
+            sg_06_role_key_manifest_lookup, "scores_recorded", with_role_class=with_role_class
+        )
+        key_dimension_spec = annotated_specs["score__score_kind"]
+        assert key_dimension_spec.role_key is None
+        assert GroupByItemProperty.ROLEABLE not in key_dimension_spec.property_set
 
 
 def test_role_only_join_ends_at_the_model(sg_06_role_key_manifest: SemanticManifest) -> None:

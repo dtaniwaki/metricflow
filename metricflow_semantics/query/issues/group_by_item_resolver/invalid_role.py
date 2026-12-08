@@ -26,7 +26,10 @@ class InvalidRoleReason(Enum):
     @property
     def description(self) -> str:  # noqa: D102
         if self is InvalidRoleReason.NOT_ROLEABLE:
-            return "The item is not defined in a semantic model with a role key, so it does not accept a role."
+            return (
+                "The item does not accept a role. Items of a semantic model without a role key, and the role key"
+                " dimension itself, do not."
+            )
         elif self is InvalidRoleReason.METRIC_TIME:
             return "`metric_time` is not defined by a semantic model, so it does not accept a role."
         elif self is InvalidRoleReason.ENTITY:
