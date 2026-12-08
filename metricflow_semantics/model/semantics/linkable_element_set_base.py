@@ -298,8 +298,8 @@ class AnnotatedSpec(SerializableDataclass):
                 LazyFormat(
                     "Unable to merge annotated specs due to incompatible fields. This indicates an error in"
                     " the set of annotated specs being merged.",
-                    self=self,
-                    other=other,
+                    spec=self,
+                    other_spec=other,
                 )
             )
 
