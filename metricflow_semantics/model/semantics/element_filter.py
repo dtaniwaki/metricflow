@@ -83,6 +83,19 @@ class GroupByItemSetFilter(Mergeable):
             role_class=self.role_class,
         )
 
+    def with_role_class(self, role_class: Optional[RoleEquivalenceClass]) -> GroupByItemSetFilter:
+        """Return this filter with the `role_class` filter replaced."""
+        return GroupByItemSetFilter(
+            element_name_allowlist=self.element_name_allowlist,
+            any_properties_allowlist=self.any_properties_allowlist,
+            any_properties_denylist=self.any_properties_denylist,
+            role_class=role_class,
+        )
+
+    def without_role_class(self) -> GroupByItemSetFilter:
+        """Return this filter without the `role_class` filter set."""
+        return self.with_role_class(None)
+
     def allow(self, element_name: Optional[str], element_properties: Optional[Iterable[GroupByItemProperty]]) -> bool:
         """Return true if this allows an item with the given name and properties.
 

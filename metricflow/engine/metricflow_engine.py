@@ -716,13 +716,18 @@ class MetricFlowEngine(AbstractMetricFlowEngine):
     ) -> list[Dimension]:
         self._check_metric_names(metric_names)
 
-        group_by_item_set = self._semantic_manifest_lookup.metric_lookup.get_common_group_by_items(
-            metric_references=tuple(MetricReference(element_name=mname) for mname in metric_names),
-            set_filter=GroupByItemSetFilter.create(
-                any_properties_denylist=without_any_property,
-            ),
+        metric_references = tuple(MetricReference(element_name=mname) for mname in metric_names)
+        set_filter = GroupByItemSetFilter.create(any_properties_denylist=without_any_property)
+        metric_lookup = self._semantic_manifest_lookup.metric_lookup
+        return self._filter_simple_linkable_dimensions(
+            group_by_item_set=metric_lookup.get_common_group_by_items(
+                metric_references=metric_references, set_filter=set_filter
+            )
+        ) + self._filter_simple_linkable_dimensions(
+            group_by_item_set=metric_lookup.get_role_only_group_by_items(
+                metric_references=metric_references, set_filter=set_filter
+            )
         )
-        return self._filter_simple_linkable_dimensions(group_by_item_set=group_by_item_set)
 
     def _filter_simple_linkable_dimensions(self, group_by_item_set: BaseGroupByItemSet) -> list[Dimension]:
         dimensions: list[Dimension] = []
@@ -773,6 +778,8 @@ class MetricFlowEngine(AbstractMetricFlowEngine):
                     ),
                     entity_links=annotated_spec.spec.entity_links,
                     semantic_model_reference=origin_semantic_model_reference,
+                    role_key=annotated_spec.role_key,
+                    requires_role=GroupByItemProperty.ROLE_ONLY in annotated_spec.property_set,
                 )
             )
         return dimensions
@@ -797,6 +804,7 @@ class MetricFlowEngine(AbstractMetricFlowEngine):
                         ),
                         entity_links=(SemanticModelHelper.resolved_primary_entity(semantic_model),),
                         semantic_model_reference=semantic_model.reference,
+                        role_key=semantic_model.role_key.dimension if semantic_model.role_key is not None else None,
                     )
                     dimensions.append(dimension)
 
@@ -954,15 +962,21 @@ class MetricFlowEngine(AbstractMetricFlowEngine):
             without_any_of = SIMPLE_DIMENSIONS_WITHOUT_ANY_PROPERTIES - ENTITY_WITH_ANY_PROPERTIES
             if include_derived_time_granularities:
                 without_any_of = without_any_of - {GroupByItemProperty.DERIVED_TIME_GRANULARITY}
-            group_by_item_set = self._semantic_manifest_lookup.metric_lookup.get_common_group_by_items(
-                metric_references=tuple(MetricReference(element_name=mname) for mname in metric_names),
-                set_filter=GroupByItemSetFilter.create(
-                    any_properties_denylist=without_any_of,
-                ),
+            metric_references = tuple(MetricReference(element_name=mname) for mname in metric_names)
+            set_filter = GroupByItemSetFilter.create(any_properties_denylist=without_any_of)
+            metric_lookup = self._semantic_manifest_lookup.metric_lookup
+            group_by_item_set = metric_lookup.get_common_group_by_items(
+                metric_references=metric_references, set_filter=set_filter
             )
-            group_bys: Sequence = self._filter_linkable_entities(
-                group_by_item_set=group_by_item_set
-            ) + self._filter_simple_linkable_dimensions(group_by_item_set=group_by_item_set)
+            group_bys: Sequence = (
+                self._filter_linkable_entities(group_by_item_set=group_by_item_set)
+                + self._filter_simple_linkable_dimensions(group_by_item_set=group_by_item_set)
+                + self._filter_simple_linkable_dimensions(
+                    group_by_item_set=metric_lookup.get_role_only_group_by_items(
+                        metric_references=metric_references, set_filter=set_filter
+                    )
+                )
+            )
         else:
             # TODO: better support for querying entities without metrics; include entities here at that time
             group_bys = self.list_dimensions()

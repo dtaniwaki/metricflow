@@ -8,7 +8,16 @@ from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifest
 from metricflow_semantics.model.semantics.element_filter import GroupByItemSetFilter
 from metricflow_semantics.model.semantics.linkable_element_set_base import AnnotatedSpec
 from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
+from metricflow_semantics.semantic_graph.builder.graph_builder import SemanticGraphBuilder
+from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel, RoleOnlyJoinLabel
+from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import ManifestObjectLookup
+from metricflow_semantics.semantic_graph.nodes.node_labels import (
+    GroupByAttributeLabel,
+    RoleJoinedModelLabel,
+    TimeDimensionLabel,
+)
 
+from metricflow_semantic_interfaces.protocols import SemanticManifest
 from metricflow_semantic_interfaces.references import MetricReference
 
 
@@ -41,7 +50,7 @@ def test_dimension_and_time_dimension_are_roleable(sg_06_role_key_manifest_looku
         assert GroupByItemProperty.ROLEABLE not in annotated_spec.property_set, dunder_name
 
 
-def test_items_in_models_without_role_key_are_not_roleable(
+def test_items_in_models_without_role_key_are_not_roleable(  # noqa: D103
     sg_06_role_key_manifest_lookup: SemanticManifestLookup,
 ) -> None:
     annotated_specs = _annotated_specs_by_name(sg_06_role_key_manifest_lookup, "bookings")
@@ -72,10 +81,14 @@ def test_role_only_join_is_denied_without_role(sg_06_role_key_manifest_lookup: S
 
     assert "listing__score_value" not in annotated_specs
     assert "listing__scored_at__day" not in annotated_specs
-    assert not any(GroupByItemProperty.ROLE_ONLY in annotated_spec.property_set for annotated_spec in annotated_specs.values())
+    assert not any(
+        GroupByItemProperty.ROLE_ONLY in annotated_spec.property_set for annotated_spec in annotated_specs.values()
+    )
 
 
-def test_role_only_join_is_allowed_with_role(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:  # noqa: D103
+def test_role_only_join_is_allowed_with_role(  # noqa: D103
+    sg_06_role_key_manifest_lookup: SemanticManifestLookup,
+) -> None:
     annotated_specs = _annotated_specs_by_name(sg_06_role_key_manifest_lookup, "bookings", with_role_class=True)
 
     for dunder_name in ("listing__score_value", "listing__score_kind", "listing__scored_at__day"):
@@ -89,12 +102,39 @@ def test_role_only_join_is_allowed_with_role(sg_06_role_key_manifest_lookup: Sem
     assert GroupByItemProperty.ROLE_ONLY not in annotated_specs["listing__country"].property_set
 
 
-def test_role_only_join_ends_at_the_model(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:
+def test_role_only_join_ends_at_the_model(sg_06_role_key_manifest: SemanticManifest) -> None:
     """Nothing can be joined after the model that is joined using the role's entity types."""
-    annotated_specs = _annotated_specs_by_name(sg_06_role_key_manifest_lookup, "bookings", with_role_class=True)
+    semantic_graph = SemanticGraphBuilder(ManifestObjectLookup(sg_06_role_key_manifest)).build()
+    role_joined_model_nodes = semantic_graph.nodes_with_labels(RoleJoinedModelLabel.get_instance())
 
-    assert not any(dunder_name.startswith("listing__score__") for dunder_name in annotated_specs)
-    assert not any(dunder_name.startswith("listing__listing") for dunder_name in annotated_specs)
+    assert {node.node_descriptor.node_name for node in role_joined_model_nodes} == {
+        "RoleJoinedModel(listing_scores_source)",
+        "RoleJoinedModel(owner_scores_source)",
+    }
+    for role_joined_model_node in role_joined_model_nodes:
+        successors = semantic_graph.successors(role_joined_model_node)
+        assert len(successors) > 0
+        for successor in successors:
+            assert (
+                GroupByAttributeLabel.get_instance() in successor.labels
+                or TimeDimensionLabel.get_instance() in successor.labels
+            ), successor
+
+
+def test_only_role_only_edges_lead_to_the_role_joined_model_node(  # noqa: D103
+    sg_06_role_key_manifest: SemanticManifest,
+) -> None:
+    semantic_graph = SemanticGraphBuilder(ManifestObjectLookup(sg_06_role_key_manifest)).build()
+
+    for role_joined_model_node in semantic_graph.nodes_with_labels(RoleJoinedModelLabel.get_instance()):
+        incoming_edges = semantic_graph.edges_with_head_node(role_joined_model_node)
+        assert len(incoming_edges) > 0
+        for edge in incoming_edges:
+            assert RoleOnlyJoinLabel.get_instance() in edge.labels
+            assert (
+                RoleClassLabel.get_instance(None) in edge.labels
+                or RoleClassLabel.get_instance("special") in edge.labels
+            )
 
 
 def test_role_only_join_after_another_join(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:
