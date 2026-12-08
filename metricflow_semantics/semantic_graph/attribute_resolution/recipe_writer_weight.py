@@ -16,7 +16,7 @@ from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_s
 from metricflow_semantics.semantic_graph.attribute_resolution.recipe_writer_path import (
     AttributeRecipeWriterPath,
 )
-from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel, RoleOnlyJoinLabel
+from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel
 from metricflow_semantics.semantic_graph.nodes.node_labels import (
     GroupByAttributeLabel,
     TimeClusterLabel,
@@ -72,7 +72,6 @@ class AttributeRecipeWriterWeightFunction(
         self._time_dimension_label = TimeDimensionLabel.get_instance()
         self._time_cluster_label = TimeClusterLabel.get_instance()
         self._max_path_model_count = max_path_model_count
-        self._role_only_join_label = RoleOnlyJoinLabel.get_instance()
         self._allowed_role_class_label = (
             RoleClassLabel.get_instance(element_filter.role_class.declared_role)
             if element_filter is not None and element_filter.role_class is not None
@@ -97,10 +96,8 @@ class AttributeRecipeWriterWeightFunction(
         element_filter = self._element_filter
 
         # Joins that need the entity types of a role are only valid for the role values of one equivalence class.
-        next_edge_labels = next_edge.labels
-        if self._role_only_join_label in next_edge_labels and (
-            self._allowed_role_class_label is None or self._allowed_role_class_label not in next_edge_labels
-        ):
+        required_role_class_label = next_edge.required_role_class_label
+        if required_role_class_label is not None and required_role_class_label is not self._allowed_role_class_label:
             return None
 
         # We do not allow repeated element names in the dundered name (e.g. `listing__listing`).

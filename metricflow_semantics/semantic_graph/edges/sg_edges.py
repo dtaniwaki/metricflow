@@ -263,5 +263,10 @@ class RoleOnlyJoinEdge(SemanticGraphEdge):
 
     @cached_property
     @override
+    def required_role_class_label(self) -> RoleClassLabel:
+        return RoleClassLabel.get_instance(self.declared_role)
+
+    @cached_property
+    @override
     def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
-        return FrozenOrderedSet((RoleOnlyJoinLabel.get_instance(), RoleClassLabel.get_instance(self.declared_role)))
+        return FrozenOrderedSet((RoleOnlyJoinLabel.get_instance(), self.required_role_class_label))
