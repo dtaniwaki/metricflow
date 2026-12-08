@@ -41,6 +41,7 @@ from metricflow_semantics.test_helpers.semantic_manifest_yamls.non_sm_manifest i
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.partitioned_multi_hop_join_manifest import (
     PARTITIONED_MULTI_HOP_JOIN_MANIFEST_ANCHOR,
 )
+from metricflow_semantics.test_helpers.semantic_manifest_yamls.role_manifest import ROLE_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.scd_manifest import SCD_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.simple_manifest import SIMPLE_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.simple_multi_hop_join_manifest import (
@@ -148,6 +149,12 @@ class SemanticManifestSetup(Enum):
         semantic_manifest_name="derived_metrics_manifest",
         id_number_space=IdNumberSpace.for_block(12),
         yaml_file_dir=DERIVED_METRICS_MANIFEST_ANCHOR.directory,
+    )
+
+    ROLE_MANIFEST = SemanticManifestSetupPropertySet(
+        semantic_manifest_name="role_manifest",
+        id_number_space=IdNumberSpace.for_block(13),
+        yaml_file_dir=ROLE_MANIFEST_ANCHOR.directory,
     )
 
     @property

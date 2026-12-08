@@ -27,6 +27,18 @@ class EntityLookup(AttributePrettyFormattable):
         return {entity_name: entity.type for entity_name, entity in self._entity_name_to_entity.items()}
 
     @cached_property
+    def entity_name_to_identity(self) -> Mapping[str, str]:  # noqa: D102
+        return {entity_name: entity.identity for entity_name, entity in self._entity_name_to_entity.items()}
+
+    @cached_property
+    def entity_identity_to_names(self) -> Mapping[str, OrderedSet[str]]:
+        """Mapping from an entity identity to the names of the entities in the model that have it."""
+        identity_to_names: dict[str, MutableOrderedSet[str]] = defaultdict(MutableOrderedSet)
+        for entity_name, identity in self.entity_name_to_identity.items():
+            identity_to_names[identity].add(entity_name)
+        return {identity: names.as_frozen() for identity, names in identity_to_names.items()}
+
+    @cached_property
     def entity_type_to_names(self) -> Mapping[EntityType, OrderedSet[str]]:  # noqa: D102
         entity_type_to_names: dict[EntityType, MutableOrderedSet[str]] = defaultdict(MutableOrderedSet)
         for entity_name, entity_type in self.entity_name_to_type.items():

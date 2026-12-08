@@ -162,6 +162,8 @@ class Entity(SearchableElement):
     type: EntityType
     semantic_model_reference: SemanticModelReference
     role: Optional[str]
+    # Entities with the same identity can be joined to each other.
+    identity: str
     config: Optional[SemanticLayerElementConfig] = None
     expr: Optional[str] = None
 
@@ -175,6 +177,7 @@ class Entity(SearchableElement):
             description=pydantic_entity.description,
             type=pydantic_entity.type,
             role=pydantic_entity.role,
+            identity=pydantic_entity.identity,
             config=pydantic_entity.config,
             expr=pydantic_entity.expr,
             semantic_model_reference=semantic_model_reference,

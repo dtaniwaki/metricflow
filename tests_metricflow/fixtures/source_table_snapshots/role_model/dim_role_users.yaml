@@ -1,0 +1,13 @@
+table_snapshot:
+  table_name: dim_role_users
+  column_definitions:
+    - name: user_id
+      type: STRING
+    - name: home_state
+      type: STRING
+    - name: home_listing_id
+      type: STRING
+  rows:
+    - ["u1", "ca", "l1"]
+    - ["u2", "ny", "l2"]
+    - ["u3", "tx", "l1"]

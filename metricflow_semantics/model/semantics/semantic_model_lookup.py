@@ -46,6 +46,7 @@ class SemanticModelLookup:
 
         self._dimension_ref_to_spec: Dict[DimensionReference, DimensionSpec] = {}
         self._entity_ref_to_spec: Dict[EntityReference, EntitySpec] = {}
+        self._entity_ref_to_identity: Dict[EntityReference, str] = {}
 
         self._semantic_model_reference_to_semantic_model: Dict[SemanticModelReference, SemanticModel] = {}
         sorted_semantic_models = sorted(
@@ -80,6 +81,10 @@ class SemanticModelLookup:
                 return entity
 
         return None
+
+    def get_entity_identity(self, entity_reference: EntityReference) -> str:
+        """Return the identity of the entity with the given name. The identity is unique per name in a manifest."""
+        return self._entity_ref_to_identity.get(entity_reference, entity_reference.element_name)
 
     def get_by_reference(self, semantic_model_reference: SemanticModelReference) -> Optional[SemanticModel]:
         """Retrieve the semantic model object matching the input semantic model reference, if any."""
@@ -130,6 +135,7 @@ class SemanticModelLookup:
             self.entity_index[entity.reference] = semantic_models_for_entity
 
             self._entity_ref_to_spec[entity.reference] = EntitySpec(element_name=entity.name, entity_links=())
+            self._entity_ref_to_identity[entity.reference] = entity.identity
 
         self._semantic_model_reference_to_semantic_model[semantic_model.reference] = semantic_model
 

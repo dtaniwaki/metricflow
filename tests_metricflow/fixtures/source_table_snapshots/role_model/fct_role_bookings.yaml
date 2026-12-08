@@ -1,0 +1,18 @@
+table_snapshot:
+  table_name: fct_role_bookings
+  column_definitions:
+    - name: ds
+      type: TIME
+    - name: booking_id
+      type: STRING
+    - name: guest_user_id
+      type: STRING
+    - name: host_user_id
+      type: STRING
+    - name: listing_id
+      type: STRING
+  rows:
+    - ["2020-01-01", "b1", "u1", "u2", "l1"]
+    - ["2020-01-02", "b2", "u2", "u3", "l2"]
+    - ["2020-01-03", "b3", "u3", "u1", "l1"]
+    - ["2020-01-04", "b4", "u1", "u3", "l2"]
