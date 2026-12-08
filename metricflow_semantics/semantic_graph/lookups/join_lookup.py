@@ -87,6 +87,7 @@ class SemanticModelJoinLookup:
 
                 right_model_id_to_join_descriptors[right_model_id].add(
                     JoinModelOnRightDescriptor(
+                        entity_name=left_entity_name,
                         join_type=join_type,
                     )
                 )
