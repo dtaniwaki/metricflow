@@ -1,0 +1,6 @@
+kind: Features
+body: Add entity identity (`entity`) and semantic model `role_key` declarations, and deprecate the unused entity `role` field
+time: 2026-12-09T01:36:04.645619+09:00
+custom:
+    Author: dtaniwaki
+    Issue: "240"

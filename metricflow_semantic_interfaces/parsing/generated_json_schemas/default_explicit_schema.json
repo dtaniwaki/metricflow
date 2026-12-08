@@ -756,6 +756,83 @@
             "required": [],
             "type": "object"
         },
+        "role_key_entity_schema": {
+            "$id": "role_key_entity_schema",
+            "additionalProperties": false,
+            "properties": {
+                "entity": {
+                    "type": "string"
+                },
+                "role_types": {
+                    "items": {
+                        "$ref": "#/definitions/role_type_override_schema"
+                    },
+                    "type": "array"
+                },
+                "type": {
+                    "enum": [
+                        "PRIMARY",
+                        "UNIQUE",
+                        "FOREIGN",
+                        "NATURAL",
+                        "primary",
+                        "unique",
+                        "foreign",
+                        "natural"
+                    ]
+                }
+            },
+            "required": [
+                "entity"
+            ],
+            "type": "object"
+        },
+        "role_key_schema": {
+            "$id": "role_key_schema",
+            "additionalProperties": false,
+            "properties": {
+                "dimension": {
+                    "type": "string"
+                },
+                "entities": {
+                    "items": {
+                        "$ref": "#/definitions/role_key_entity_schema"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "dimension"
+            ],
+            "type": "object"
+        },
+        "role_type_override_schema": {
+            "$id": "role_type_override_schema",
+            "additionalProperties": false,
+            "properties": {
+                "role": {
+                    "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$(?!\\n)",
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "PRIMARY",
+                        "UNIQUE",
+                        "FOREIGN",
+                        "NATURAL",
+                        "primary",
+                        "unique",
+                        "foreign",
+                        "natural"
+                    ]
+                }
+            },
+            "required": [
+                "role",
+                "type"
+            ],
+            "type": "object"
+        },
         "saved_query_query_params_schema": {
             "$id": "saved_query_query_params_schema",
             "additionalProperties": false,
@@ -899,6 +976,9 @@
                 },
                 "primary_entity": {
                     "type": "string"
+                },
+                "role_key": {
+                    "$ref": "#/definitions/role_key_schema"
                 }
             },
             "required": [

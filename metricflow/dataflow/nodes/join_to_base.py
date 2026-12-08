@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
 
@@ -38,10 +39,19 @@ class JoinDescription:
     join_on_partition_time_dimensions: Tuple[PartitionTimeDimensionJoinDescription, ...]
 
     validity_window: Optional[ValidityWindowJoinDescription] = None
+    # The name of the entity in `join_node` when it differs from `join_on_entity`, which is the name on the left.
+    right_join_on_entity: Optional[EntityReference] = None
 
     def __post_init__(self) -> None:  # noqa: D105
         if self.join_on_entity is None and self.join_type != SqlJoinType.CROSS_JOIN:
             raise RuntimeError("`join_on_entity` is required unless using CROSS JOIN.")
+        if self.join_on_entity is None and self.right_join_on_entity is not None:
+            raise RuntimeError("`right_join_on_entity` requires `join_on_entity`.")
+
+    @property
+    def right_entity(self) -> Optional[EntityReference]:
+        """The name of the entity to join on in `join_node`."""
+        return self.right_join_on_entity if self.right_join_on_entity is not None else self.join_on_entity
 
 
 @dataclass(frozen=True, eq=False)
@@ -93,6 +103,7 @@ class JoinOnEntitiesNode(DataflowPlanNode):
         for i in range(len(self.join_targets)):
             if (
                 self.join_targets[i].join_on_entity != other_node.join_targets[i].join_on_entity
+                or self.join_targets[i].right_entity != other_node.join_targets[i].right_entity
                 or self.join_targets[i].join_on_partition_dimensions
                 != other_node.join_targets[i].join_on_partition_dimensions
                 or self.join_targets[i].join_on_partition_time_dimensions
@@ -111,14 +122,7 @@ class JoinOnEntitiesNode(DataflowPlanNode):
         return JoinOnEntitiesNode.create(
             left_node=new_left_node,
             join_targets=[
-                JoinDescription(
-                    join_node=new_join_nodes[i],
-                    join_on_entity=old_join_target.join_on_entity,
-                    join_on_partition_dimensions=old_join_target.join_on_partition_dimensions,
-                    join_on_partition_time_dimensions=old_join_target.join_on_partition_time_dimensions,
-                    validity_window=old_join_target.validity_window,
-                    join_type=old_join_target.join_type,
-                )
+                dataclasses.replace(old_join_target, join_node=new_join_nodes[i])
                 for i, old_join_target in enumerate(self.join_targets)
             ],
         )

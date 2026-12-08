@@ -12,6 +12,7 @@ from metricflow_semantic_interfaces.call_parameter_sets import (
 )
 from metricflow_semantic_interfaces.naming.dundered import StructuredDunderedName
 from metricflow_semantic_interfaces.naming.keywords import is_metric_time_name
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.references import (
     DimensionReference,
     EntityReference,
@@ -61,6 +62,7 @@ class ParameterSetFactory:
         entity_path: Sequence[str] = (),
         date_part_name: Optional[str] = None,
         descending: Optional[bool] = None,
+        role: Optional[str] = None,
     ) -> TimeDimensionCallParameterSet:
         """Gets called by Jinja when rendering {{ TimeDimension(...) }}.
 
@@ -77,6 +79,8 @@ class ParameterSetFactory:
         for parsing where filters. When we solve the problems with our current where filter spec this will
         persist as a backwards compatibility model, but nothing more.
         """
+        if role is not None:
+            check_role_value(role)
         group_by_item_name = StructuredDunderedName.parse_name(
             name=time_dimension_name, custom_granularity_names=custom_granularity_names
         )
@@ -109,13 +113,19 @@ class ParameterSetFactory:
             time_granularity_name=time_granularity_name.lower() if time_granularity_name else None,
             date_part=DatePart(date_part_name.lower()) if date_part_name else None,
             descending=descending,
+            role=role,
         )
 
     @staticmethod
     def create_dimension(
-        dimension_name: str, entity_path: Sequence[str] = (), descending: Optional[bool] = None
+        dimension_name: str,
+        entity_path: Sequence[str] = (),
+        descending: Optional[bool] = None,
+        role: Optional[str] = None,
     ) -> DimensionCallParameterSet:
         """Gets called by Jinja when rendering {{ Dimension(...) }}."""
+        if role is not None:
+            check_role_value(role)
         group_by_item_name = StructuredDunderedName.parse_name(name=dimension_name, custom_granularity_names=())
 
         if len(group_by_item_name.entity_links) != 1 and not is_metric_time_name(group_by_item_name.element_name):
@@ -127,6 +137,7 @@ class ParameterSetFactory:
                 tuple(EntityReference(element_name=arg) for arg in entity_path) + group_by_item_name.entity_links
             ),
             descending=descending,
+            role=role,
         )
 
     @staticmethod

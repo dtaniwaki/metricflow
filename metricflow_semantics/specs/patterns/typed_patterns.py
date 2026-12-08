@@ -58,6 +58,7 @@ class DimensionPattern(EntityLinkPattern):
                 element_name=dimension_call_parameter_set.dimension_reference.element_name,
                 entity_links=dimension_call_parameter_set.entity_path,
                 descending=dimension_call_parameter_set.descending,
+                role=dimension_call_parameter_set.role,
             ),
             include_time_dimensions=include_time_dimensions,
         )
@@ -120,6 +121,7 @@ class TimeDimensionPattern(EntityLinkPattern):
                 time_granularity_name=time_dimension_call_parameter_set.time_granularity_name,
                 date_part=time_dimension_call_parameter_set.date_part,
                 descending=time_dimension_call_parameter_set.descending,
+                role=time_dimension_call_parameter_set.role,
             )
         )
 

@@ -88,6 +88,7 @@ from metricflow.dataflow.nodes.offset_base_grain_by_custom_grain import OffsetBa
 from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
 from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
 from metricflow.dataflow.nodes.where_filter import WhereFilterNode
 from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -459,7 +460,9 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
             if join_on_entity:
                 # Remove any instances that already have the join_on_entity as the leading link. This will prevent a duplicate
                 # entity link when we add it in the next step.
-                right_instance_set_filtered = FilterLinkableInstancesWithLeadingLink(join_on_entity).transform(
+                right_join_on_entity = join_description.right_entity
+                assert right_join_on_entity is not None
+                right_instance_set_filtered = FilterLinkableInstancesWithLeadingLink(right_join_on_entity).transform(
                     right_data_set.instance_set
                 )
 
@@ -1033,6 +1036,82 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
             return string_expressions[0]
         else:
             return SqlLogicalExpression.create(operator=SqlLogicalOperator.AND, args=string_expressions)
+
+    def visit_role_bind_node(self, node: RoleBindNode) -> SqlDataSet:
+        """Keep the rows where the key dimension equals the role, and add the role to the dimensions."""
+        parent_data_set = self.get_output_data_set(node.parent_node)
+        parent_alias = self._next_unique_table_alias()
+        parent_instance_set = parent_data_set.instance_set
+
+        key_instances = [
+            instance for instance in parent_instance_set.dimension_instances if instance.spec == node.key_dimension_spec
+        ]
+        if len(key_instances) != 1:
+            raise MetricFlowInternalError(
+                LazyFormat(
+                    "Expected exactly one instance for the role key dimension.",
+                    key_dimension_spec=node.key_dimension_spec,
+                    key_instances=key_instances,
+                )
+            )
+
+        output_dimension_instances = tuple(
+            instance.with_new_spec(
+                new_spec=instance.spec.with_role(node.role),
+                column_association_resolver=self._column_association_resolver,
+            )
+            for instance in parent_instance_set.dimension_instances
+        )
+        output_time_dimension_instances = tuple(
+            instance.with_new_spec(
+                new_spec=instance.spec.with_role(node.role),
+                column_association_resolver=self._column_association_resolver,
+            )
+            for instance in parent_instance_set.time_dimension_instances
+        )
+        output_instance_set = InstanceSet(
+            dimension_instances=output_dimension_instances,
+            time_dimension_instances=output_time_dimension_instances,
+            entity_instances=parent_instance_set.entity_instances,
+        )
+
+        input_instances = (
+            parent_instance_set.dimension_instances
+            + parent_instance_set.time_dimension_instances
+            + parent_instance_set.entity_instances
+        )
+        output_instances = (
+            output_instance_set.dimension_instances
+            + output_instance_set.time_dimension_instances
+            + output_instance_set.entity_instances
+        )
+        select_columns = tuple(
+            SqlSelectColumn(
+                expr=SqlColumnReferenceExpression.from_column_reference(
+                    table_alias=parent_alias, column_name=input_instance.associated_column.column_name
+                ),
+                column_alias=output_instance.associated_column.column_name,
+            )
+            for input_instance, output_instance in zip(input_instances, output_instances)
+        )
+
+        where_expr = SqlComparisonExpression.create(
+            left_expr=SqlColumnReferenceExpression.from_column_reference(
+                table_alias=parent_alias, column_name=key_instances[0].associated_column.column_name
+            ),
+            comparison=SqlComparison.EQUALS,
+            right_expr=SqlStringLiteralExpression.create(node.role),
+        )
+        return SqlDataSet(
+            instance_set=output_instance_set,
+            sql_select_node=SqlSelectStatementNode.create(
+                description=node.description,
+                select_columns=select_columns,
+                from_source=parent_data_set.checked_sql_select_node,
+                from_source_alias=parent_alias,
+                where=where_expr,
+            ),
+        )
 
     def visit_combine_aggregated_outputs_node(self, node: CombineAggregatedOutputsNode) -> SqlDataSet:
         """Join aggregated output datasets together to return a single dataset containing all metrics/simple-metric inputs.

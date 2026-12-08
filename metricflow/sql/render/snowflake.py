@@ -27,6 +27,11 @@ class SnowflakeSqlExpressionRenderer(DefaultSqlExpressionRenderer):
 
     sql_engine = SqlEngine.SNOWFLAKE
 
+    @staticmethod
+    @override
+    def escape_string_literal_value(value: str) -> str:
+        return value.replace("\\", "\\\\").replace("'", "''")
+
     @property
     @override
     def supported_percentile_function_types(self) -> Collection[SqlPercentileFunctionType]:

@@ -18,13 +18,20 @@ import pytest
 from metricflow_semantic_interfaces.call_parameter_sets import (
     DimensionCallParameterSet,
     EntityCallParameterSet,
+    JinjaCallParameterSets,
     MetricCallParameterSet,
+    ParseJinjaObjectException,
     TimeDimensionCallParameterSet,
 )
+from metricflow_semantic_interfaces.errors import InvalidQuerySyntax
 from metricflow_semantic_interfaces.implementations.base import HashableBaseModel
 from metricflow_semantic_interfaces.implementations.filters.where_filter import (
     PydanticWhereFilter,
     PydanticWhereFilterIntersection,
+)
+from metricflow_semantic_interfaces.parsing.text_input.ti_description import (
+    ObjectBuilderItemDescription,
+    QueryItemType,
 )
 from metricflow_semantic_interfaces.parsing.where_filter.jinja_object_parser import (
     JinjaObjectParser,
@@ -313,3 +320,116 @@ def test_order_by_params() -> None:  # noqa
         entity_path=(EntityReference(element_name="entity"),),
         descending=True,
     )
+
+
+def _parse_non_order_by(where: str) -> JinjaCallParameterSets:
+    return JinjaObjectParser.parse_call_parameter_sets(
+        where, custom_granularity_names=(), query_item_location=QueryItemLocation.NON_ORDER_BY
+    )
+
+
+def test_dimension_with_role() -> None:  # noqa: D103
+    param_sets = _parse_non_order_by("{{ Dimension('listing__grade', role='cleanliness') }} = 'a'")
+    assert param_sets.dimension_call_parameter_sets == (
+        DimensionCallParameterSet(
+            entity_path=(EntityReference("listing"),),
+            dimension_reference=DimensionReference("grade"),
+            role="cleanliness",
+        ),
+    )
+
+
+def test_time_dimension_with_role() -> None:  # noqa: D103
+    param_sets = _parse_non_order_by("{{ TimeDimension('listing__scored_at', 'month', role='cleanliness') }} > 1")
+    assert param_sets.time_dimension_call_parameter_sets == (
+        TimeDimensionCallParameterSet(
+            entity_path=(EntityReference("listing"),),
+            time_dimension_reference=TimeDimensionReference("scored_at"),
+            time_granularity_name="month",
+            role="cleanliness",
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "{{ Dimension('listing__scored_at', role='cleanliness').grain('month') }} > 1",
+        "{{ Dimension('listing__scored_at', role='cleanliness').grain('month').date_part('year') }} > 1",
+        "{{ Dimension('listing__scored_at', role='cleanliness').date_part('year') }} > 1",
+    ],
+)
+def test_dimension_with_role_and_grain_or_date_part(where: str) -> None:  # noqa: D103
+    param_sets = _parse_non_order_by(where)
+    assert len(param_sets.time_dimension_call_parameter_sets) == 1
+    assert param_sets.time_dimension_call_parameter_sets[0].role == "cleanliness"
+
+
+def test_role_does_not_leak_to_items_without_it() -> None:  # noqa: D103
+    param_sets = _parse_non_order_by(
+        "{{ Dimension('listing__grade') }} = {{ Dimension('listing__grade', role='cleanliness') }}"
+    )
+    assert tuple(p.role for p in param_sets.dimension_call_parameter_sets) == (None, "cleanliness")
+
+
+def test_dimensions_differing_only_by_role_are_not_deduplicated() -> None:  # noqa: D103
+    param_sets = _parse_non_order_by(
+        "{{ Dimension('listing__grade', role='cleanliness') }} = {{ Dimension('listing__grade', role='comfort') }}"
+        " and {{ Dimension('listing__grade', role='cleanliness') }} = 'a'"
+    )
+    assert tuple(p.role for p in param_sets.dimension_call_parameter_sets) == ("cleanliness", "comfort")
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "{{ Entity('listing', role='cleanliness') }}",
+        "{{ Metric('bookings', group_by=['listing'], role='cleanliness') }}",
+    ],
+)
+def test_role_is_rejected_for_entity_and_metric(where: str) -> None:  # noqa: D103
+    with pytest.raises(ParseJinjaObjectException) as exc_info:
+        _parse_non_order_by(where)
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, InvalidQuerySyntax)
+    assert "`role` is not supported" in str(cause)
+
+
+@pytest.mark.parametrize(
+    "role", ["Clean", "clean-liness", "clean liness", "", "clean.x", "é", "a__b", "_a", "a_", "a\n"]
+)
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{{ Dimension('listing__grade', role=%r) }}",
+        "{{ TimeDimension('listing__scored_at', 'month', role=%r) }}",
+    ],
+)
+def test_invalid_role_value_is_rejected(template: str, role: str) -> None:  # noqa: D103
+    with pytest.raises(ParseJinjaObjectException) as exc_info:
+        _parse_non_order_by(template % role)
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, InvalidQuerySyntax)
+    assert "is invalid" in str(cause)
+
+
+@pytest.mark.parametrize("role", ["a", "cleanliness", "role_1", "0", "3", "a_b_c"])
+def test_valid_role_values_are_accepted(role: str) -> None:  # noqa: D103
+    param_sets = _parse_non_order_by("{{ Dimension('listing__grade', role=%r) }}" % role)
+    assert param_sets.dimension_call_parameter_sets[0].role == role
+
+
+def test_role_is_kept_by_rebuilt_descriptions() -> None:  # noqa: D103
+    description = ObjectBuilderItemDescription(
+        item_type=QueryItemType.DIMENSION,
+        item_name="listing__grade",
+        entity_path=(),
+        group_by_for_metric_item=(),
+        time_granularity_name=None,
+        date_part_name=None,
+        descending=True,
+        role="cleanliness",
+    )
+    assert description.create_modified(time_granularity_name="month").role == "cleanliness"
+    assert description.with_descending_unset().role == "cleanliness"
+    assert description.create_modified(role="comfort").role == "comfort"

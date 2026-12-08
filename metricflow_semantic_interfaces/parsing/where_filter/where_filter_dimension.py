@@ -5,6 +5,7 @@ from typing import List, Optional, Sequence
 from typing_extensions import override
 
 from metricflow_semantic_interfaces.errors import InvalidQuerySyntax
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.protocols.protocol_hint import ProtocolHint
 from metricflow_semantic_interfaces.protocols.query_interface import (
     QueryInterfaceDimension,
@@ -23,9 +24,11 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
         self,
         name: str,
         entity_path: Sequence[str],
+        role: Optional[str] = None,
     ) -> None:
         self.name = name
         self.entity_path = entity_path
+        self.role = role
         self.time_granularity_name: Optional[str] = None
         self.date_part_name: Optional[str] = None
 
@@ -57,8 +60,12 @@ class WhereFilterDimensionFactory(ProtocolHint[QueryInterfaceDimensionFactory]):
     def __init__(self) -> None:  # noqa
         self.created: List[WhereFilterDimension] = []
 
-    def create(self, dimension_name: str, entity_path: Sequence[str] = ()) -> WhereFilterDimension:
+    def create(
+        self, dimension_name: str, entity_path: Sequence[str] = (), role: Optional[str] = None
+    ) -> WhereFilterDimension:
         """Gets called by Jinja when rendering {{ Dimension(...) }}."""
-        dimension = WhereFilterDimension(dimension_name, entity_path)
+        if role is not None:
+            check_role_value(role)
+        dimension = WhereFilterDimension(dimension_name, entity_path, role)
         self.created.append(dimension)
         return dimension

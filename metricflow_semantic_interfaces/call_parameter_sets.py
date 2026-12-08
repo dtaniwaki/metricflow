@@ -20,6 +20,7 @@ class DimensionCallParameterSet:
     entity_path: Tuple[EntityReference, ...]
     dimension_reference: DimensionReference
     descending: Optional[bool] = None
+    role: Optional[str] = None
     # TODO: MFS Jinja allows grain and date part in Dimension(...). Should we allow them here, too, for consistency?
 
 
@@ -32,6 +33,7 @@ class TimeDimensionCallParameterSet:
     time_granularity_name: Optional[str] = None
     date_part: Optional[DatePart] = None
     descending: Optional[bool] = None
+    role: Optional[str] = None
 
 
 @dataclass(frozen=True)

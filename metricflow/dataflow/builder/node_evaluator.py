@@ -15,10 +15,11 @@ to realize other planned features.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import logging
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Set, Tuple
 
 from metricflow_semantics.instances import InstanceSet
 from metricflow_semantics.model.semantics.semantic_model_join_evaluator import SemanticModelJoinEvaluator
@@ -74,9 +75,25 @@ class JoinLinkableInstancesRecipe:
 
     validity_window: Optional[ValidityWindowJoinDescription] = None
 
+    # The name of the entity in `node_to_join` when it differs from `join_on_entity`, which is the name on the left.
+    right_join_on_entity: Optional[EntityReference] = None
+
     def __post_init__(self) -> None:  # noqa: D105
         if self.join_on_entity is None and self.join_type != SqlJoinType.CROSS_JOIN:
             raise RuntimeError("`join_on_entity` is required unless using CROSS JOIN.")
+        if self.join_on_entity is None and self.right_join_on_entity is not None:
+            raise RuntimeError("`right_join_on_entity` requires `join_on_entity`.")
+
+    @property
+    def right_entity(self) -> Optional[EntityReference]:
+        """The name of the entity to join on in `node_to_join`."""
+        return self.right_join_on_entity if self.right_join_on_entity is not None else self.join_on_entity
+
+    def with_satisfiable_linkable_specs(
+        self, satisfiable_linkable_specs: List[LinkableInstanceSpec]
+    ) -> JoinLinkableInstancesRecipe:
+        """Return a copy of this recipe with only the given specs as satisfiable."""
+        return dataclasses.replace(self, satisfiable_linkable_specs=satisfiable_linkable_specs)
 
     # TODO: JoinDescription is very similar to JoinLinkableInstancesRecipe. Can we consolidate by just adding a
     # `selector_node_to_join` property on JoinLinkableInstancesRecipe?
@@ -103,7 +120,8 @@ class JoinLinkableInstancesRecipe:
         else:
             for spec in self.satisfiable_linkable_specs:
                 if len(spec.entity_links) > 0:
-                    include_specs.append(EntitySpec.create_from_reference(spec.entity_links[0]))
+                    assert self.right_entity is not None
+                    include_specs.append(EntitySpec.create_from_reference(self.right_entity))
 
         include_specs.extend([join.node_to_join_dimension_spec for join in self.join_on_partition_dimensions])
         include_specs.extend([join.node_to_join_time_dimension_spec for join in self.join_on_partition_time_dimensions])
@@ -128,6 +146,7 @@ class JoinLinkableInstancesRecipe:
         return JoinDescription(
             join_node=selector_node_to_join,
             join_on_entity=self.join_on_entity,
+            right_join_on_entity=self.right_join_on_entity,
             join_on_partition_dimensions=self.join_on_partition_dimensions,
             join_on_partition_time_dimensions=self.join_on_partition_time_dimensions,
             validity_window=self.validity_window,
@@ -225,6 +244,9 @@ class NodeEvaluatorForLinkableInstances:
                 continue
 
             entity_specs_in_right_node = data_set_in_right_node.instance_set.spec_set.entity_specs
+            right_role_binding = right_node.role_binding
+            right_role = right_role_binding.role if right_role_binding is not None else None
+            join_type_for_right_node = default_join_type if right_role is None else SqlJoinType.LEFT_OUTER
 
             # For each unlinked entity in the data set, create a candidate for joining.
             # For a data set to be useful for satisfying a linkable spec, it needs to have the entity
@@ -253,96 +275,113 @@ class NodeEvaluatorForLinkableInstances:
                         f"Invalid SemanticModelElementReference {entity_instance_in_right_node.defined_from[0]}"
                     )
 
-                entity_instance_in_left_node = None
+                right_identity = entity_in_right_node.identity
+                entity_instances_in_left_node = []
+                left_entity_references_seen: Set[EntityReference] = set()
                 for instance in left_node_instance_set.entity_instances:
-                    if instance.spec.reference == entity_spec_in_right_node.reference:
-                        entity_instance_in_left_node = instance
-                        break
-
-                if entity_instance_in_left_node is None:
-                    # The right node can have a superset of entities.
-                    continue
-
-                assert len(entity_instance_in_left_node.defined_from) == 1
-                assert len(entity_instance_in_right_node.defined_from) == 1
-
-                entity_spec_matches_aggregated_specs = {
-                    spec.reference for spec in right_node.aggregated_to_elements
-                } == {entity_spec_in_right_node.reference}
-                if not (
-                    self._join_evaluator.is_valid_semantic_model_join(
-                        left_semantic_model_reference=entity_instance_in_left_node.defined_from[
-                            0
-                        ].semantic_model_reference,
-                        right_semantic_model_reference=entity_instance_in_right_node.defined_from[
-                            0
-                        ].semantic_model_reference,
-                        on_entity_reference=entity_spec_in_right_node.reference,
+                    if instance.spec.reference in left_entity_references_seen:
+                        continue
+                    if len(instance.defined_from) != 1:
+                        continue
+                    entity_in_left_node = self._semantic_model_lookup.get_entity_in_semantic_model(
+                        instance.defined_from[0]
                     )
-                    or entity_spec_matches_aggregated_specs
-                ):
-                    continue
+                    if entity_in_left_node is None or entity_in_left_node.identity != right_identity:
+                        continue
+                    left_entity_references_seen.add(instance.spec.reference)
+                    entity_instances_in_left_node.append(instance)
 
-                entity_reference_in_node = entity_spec_in_right_node.reference
+                # The right node can have a superset of entities. Each entity in the left node with the same
+                # identity is a separate candidate as it joins on a different column.
+                for entity_instance_in_left_node in entity_instances_in_left_node:
+                    assert len(entity_instance_in_right_node.defined_from) == 1
 
-                satisfiable_linkable_specs = []
-                for needed_linkable_spec in needed_linkable_specs:
-                    if len(needed_linkable_spec.entity_links) == 0:
-                        assert (
-                            needed_linkable_spec.element_name == METRIC_TIME_ELEMENT_NAME
-                        ), "Only metric_time should have 0 entity links."
+                    entity_spec_matches_aggregated_specs = {
+                        spec.reference for spec in right_node.aggregated_to_elements
+                    } == {entity_spec_in_right_node.reference}
+                    if not (
+                        self._join_evaluator.is_valid_semantic_model_join(
+                            left_semantic_model_reference=entity_instance_in_left_node.defined_from[
+                                0
+                            ].semantic_model_reference,
+                            right_semantic_model_reference=entity_instance_in_right_node.defined_from[
+                                0
+                            ].semantic_model_reference,
+                            on_entity_reference=entity_instance_in_left_node.spec.reference,
+                            right_on_entity_reference=entity_spec_in_right_node.reference,
+                            right_role=right_role,
+                        )
+                        or entity_spec_matches_aggregated_specs
+                    ):
                         continue
 
-                    # If the entity in the data set matches the link, then it can be used for joins. For example,
-                    # if the node has the entity "user_id", and dimension "country" then it can be used for
-                    # satisfying "user_id__country".
-                    #
-                    # Multi-hop example:
-                    # required_linkable_spec = "user_id__device_id__platform"
-                    # entity_spec_in_data_set = "user_id"
-                    #
-                    # Then the data set must contain "device_id__platform", which is realized with
-                    #
-                    # required_linkable_spec.remove_first_entity_link()
-                    #
-                    # We might also need to check the entity type and see if it's the type of join we're allowing,
-                    # but since we're doing all left joins now, it's been left out.
+                    left_entity_reference = entity_instance_in_left_node.spec.reference
+                    right_entity_reference = entity_spec_in_right_node.reference
 
-                    required_entity_matches_data_set_entity = (
-                        needed_linkable_spec.entity_links[0] == entity_reference_in_node
-                    )
-                    needed_linkable_spec_in_node = (
-                        needed_linkable_spec.without_first_entity_link in linkable_specs_in_right_node
-                    )
-                    if required_entity_matches_data_set_entity and needed_linkable_spec_in_node:
-                        satisfiable_linkable_specs.append(needed_linkable_spec)
+                    satisfiable_linkable_specs = []
+                    for needed_linkable_spec in needed_linkable_specs:
+                        if len(needed_linkable_spec.entity_links) == 0:
+                            assert (
+                                needed_linkable_spec.element_name == METRIC_TIME_ELEMENT_NAME
+                            ), "Only metric_time should have 0 entity links."
+                            continue
 
-                # If this node can satisfy some linkable specs, it could be useful to join on, so add it to the
-                # candidate list.
-                if len(satisfiable_linkable_specs) > 0:
-                    join_on_partition_dimensions = self._partition_resolver.resolve_partition_dimension_joins(
-                        left_node_spec_set=left_node_spec_set,
-                        node_to_join_spec_set=data_set_in_right_node.instance_set.spec_set,
-                    )
-                    join_on_partition_time_dimensions = self._partition_resolver.resolve_partition_time_dimension_joins(
-                        left_node_spec_set=left_node_spec_set,
-                        node_to_join_spec_set=data_set_in_right_node.instance_set.spec_set,
-                    )
-                    validity_window_join_description = CreateValidityWindowJoinDescription(
-                        self._semantic_model_lookup
-                    ).transform(instance_set=data_set_in_right_node.instance_set)
+                        # If the entity in the left node matches the link, then the right node can be joined on it.
+                        # For example, if the right node has the entity "user_id" and dimension "country", then it can
+                        # be used for satisfying "user_id__country". If the left node has the entity "guest" with the
+                        # same identity as "user_id", the right node can be used for satisfying "guest__country".
+                        #
+                        # Multi-hop example:
+                        # required_linkable_spec = "user_id__device_id__platform"
+                        # entity_spec_in_data_set = "user_id"
+                        #
+                        # Then the data set must contain "device_id__platform", which is realized with
+                        #
+                        # required_linkable_spec.remove_first_entity_link()
+                        #
+                        # We might also need to check the entity type and see if it's the type of join we're allowing,
+                        # but since we're doing all left joins now, it's been left out.
 
-                    candidates_for_join.append(
-                        JoinLinkableInstancesRecipe(
-                            node_to_join=right_node,
-                            join_on_entity=entity_reference_in_node,
-                            satisfiable_linkable_specs=satisfiable_linkable_specs,
-                            join_on_partition_dimensions=join_on_partition_dimensions,
-                            join_on_partition_time_dimensions=join_on_partition_time_dimensions,
-                            validity_window=validity_window_join_description,
-                            join_type=default_join_type,
+                        required_entity_matches_left_entity = (
+                            needed_linkable_spec.entity_links[0] == left_entity_reference
                         )
-                    )
+                        needed_linkable_spec_in_node = (
+                            needed_linkable_spec.without_first_entity_link in linkable_specs_in_right_node
+                        )
+                        if required_entity_matches_left_entity and needed_linkable_spec_in_node:
+                            satisfiable_linkable_specs.append(needed_linkable_spec)
+
+                    # If this node can satisfy some linkable specs, it could be useful to join on, so add it to the
+                    # candidate list.
+                    if len(satisfiable_linkable_specs) > 0:
+                        join_on_partition_dimensions = self._partition_resolver.resolve_partition_dimension_joins(
+                            left_node_spec_set=left_node_spec_set,
+                            node_to_join_spec_set=data_set_in_right_node.instance_set.spec_set,
+                        )
+                        join_on_partition_time_dimensions = (
+                            self._partition_resolver.resolve_partition_time_dimension_joins(
+                                left_node_spec_set=left_node_spec_set,
+                                node_to_join_spec_set=data_set_in_right_node.instance_set.spec_set,
+                            )
+                        )
+                        validity_window_join_description = CreateValidityWindowJoinDescription(
+                            self._semantic_model_lookup
+                        ).transform(instance_set=data_set_in_right_node.instance_set)
+
+                        candidates_for_join.append(
+                            JoinLinkableInstancesRecipe(
+                                node_to_join=right_node,
+                                join_on_entity=left_entity_reference,
+                                right_join_on_entity=(
+                                    None if right_entity_reference == left_entity_reference else right_entity_reference
+                                ),
+                                satisfiable_linkable_specs=satisfiable_linkable_specs,
+                                join_on_partition_dimensions=join_on_partition_dimensions,
+                                join_on_partition_time_dimensions=join_on_partition_time_dimensions,
+                                validity_window=validity_window_join_description,
+                                join_type=join_type_for_right_node,
+                            )
+                        )
 
         # Return with the candidate set that can satisfy the most linkable specs at the front.
         return sorted(
@@ -371,15 +410,7 @@ class NodeEvaluatorForLinkableInstances:
 
             if len(updated_satisfiable_linkable_specs) > 0:
                 updated_candidate_data_sets.append(
-                    JoinLinkableInstancesRecipe(
-                        node_to_join=candidate_for_join.node_to_join,
-                        join_on_entity=candidate_for_join.join_on_entity,
-                        satisfiable_linkable_specs=updated_satisfiable_linkable_specs,
-                        join_on_partition_dimensions=candidate_for_join.join_on_partition_dimensions,
-                        join_on_partition_time_dimensions=candidate_for_join.join_on_partition_time_dimensions,
-                        validity_window=candidate_for_join.validity_window,
-                        join_type=candidate_for_join.join_type,
-                    )
+                    candidate_for_join.with_satisfiable_linkable_specs(updated_satisfiable_linkable_specs)
                 )
         return sorted(
             updated_candidate_data_sets,

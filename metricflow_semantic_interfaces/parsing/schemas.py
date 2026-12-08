@@ -552,6 +552,41 @@ saved_query_schema = {
     "additionalProperties": False,
 }
 
+role_type_override_schema = {
+    "$id": "role_type_override_schema",
+    "type": "object",
+    "properties": {
+        # Python's `$` also matches before a trailing newline, so it is excluded explicitly.
+        "role": {"type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$(?!\\n)"},
+        "type": {"enum": entity_type_enum_values},
+    },
+    "additionalProperties": False,
+    "required": ["role", "type"],
+}
+
+role_key_entity_schema = {
+    "$id": "role_key_entity_schema",
+    "type": "object",
+    "properties": {
+        "entity": {"type": "string"},
+        "type": {"enum": entity_type_enum_values},
+        "role_types": {"type": "array", "items": {"$ref": "role_type_override_schema"}},
+    },
+    "additionalProperties": False,
+    "required": ["entity"],
+}
+
+role_key_schema = {
+    "$id": "role_key_schema",
+    "type": "object",
+    "properties": {
+        "dimension": {"type": "string"},
+        "entities": {"type": "array", "items": {"$ref": "role_key_entity_schema"}},
+    },
+    "additionalProperties": False,
+    "required": ["dimension"],
+}
+
 semantic_model_config_schema = {
     "$id": "semantic_model_config_schema",
     "type": "object",
@@ -579,6 +614,7 @@ semantic_model_schema = {
         "dimensions": {"type": "array", "items": {"$ref": "dimension_schema"}},
         "description": {"type": "string"},
         "label": {"type": "string"},
+        "role_key": {"$ref": "role_key_schema"},
         "config": {"$ref": "semantic_model_config_schema"},
     },
     "additionalProperties": False,
@@ -618,6 +654,9 @@ schema_store = {
     export_config_schema["$id"]: export_config_schema,
     saved_query_query_params_schema["$id"]: saved_query_query_params_schema,
     semantic_model_config_schema["$id"]: semantic_model_config_schema,
+    role_key_schema["$id"]: role_key_schema,
+    role_key_entity_schema["$id"]: role_key_entity_schema,
+    role_type_override_schema["$id"]: role_type_override_schema,
     metric_config_schema["$id"]: metric_config_schema,
     dimension_config_schema["$id"]: dimension_config_schema,
     entity_config_schema["$id"]: entity_config_schema,

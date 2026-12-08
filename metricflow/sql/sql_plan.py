@@ -140,7 +140,7 @@ class SqlPlan(MetricFlowDag[SqlPlanNode]):
     """Model for an SQL statement as a DAG."""
 
     def __init__(self, render_node: SqlPlanNode, plan_id: Optional[DagId] = None) -> None:
-        """initializer.
+        """Initializer.
 
         Args:
             render_node: The node from which to start rendering the SQL statement.

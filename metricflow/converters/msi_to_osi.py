@@ -73,6 +73,14 @@ class MSIToOSIConverter:
         issues: List[ConverterIssue] = []
 
         datasets = [self._convert_semantic_model(sm) for sm in manifest.semantic_models]
+        for sm in manifest.semantic_models:
+            if sm.role_key is not None:
+                issues.append(ConverterIssue(issue_type=ConverterIssueType.ROLE_KEY_DROPPED, element_name=sm.name))
+            for entity in sm.entities:
+                if entity.identity != entity.name:
+                    issues.append(
+                        ConverterIssue(issue_type=ConverterIssueType.ENTITY_IDENTITY_DROPPED, element_name=entity.name)
+                    )
 
         entity_index, entity_issues = self._build_entity_index(manifest.semantic_models)
         issues.extend(entity_issues)

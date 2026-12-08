@@ -55,6 +55,10 @@ class MultiHopJoinCandidateLineage:
     first_node_to_join: DataflowPlanNode
     second_node_to_join: DataflowPlanNode
     join_second_node_by_entity: EntityReference
+    # The name of the entity in the second node when it differs from `join_second_node_by_entity`.
+    join_second_node_by_right_entity: Optional[EntityReference] = None
+    # The role that the second node is bound to, if any.
+    second_node_role: Optional[str] = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -415,6 +419,8 @@ class PreJoinNodeProcessor:
         """Processes where filter specs and evaluates their fitness for pushdown against the provided node set."""
         eligible_filter_specs_by_model: Dict[SemanticModelReference, Sequence[WhereFilterSpec]] = {}
         for spec in where_filter_specs:
+            if any(linkable_spec.role is not None for linkable_spec in spec.linkable_specs):
+                continue
             semantic_models = {
                 semantic_model_reference
                 for annotated_spec in spec.element_set.annotated_specs
@@ -484,6 +490,25 @@ class PreJoinNodeProcessor:
 
         return False
 
+    def _node_entity_references_with_identity(
+        self,
+        node: DataflowPlanNode,
+        identity: str,
+    ) -> Tuple[EntityReference, ...]:
+        """Returns the names of the entities in the output of the node that have the given identity."""
+        data_set = self._node_data_set_resolver.get_output_data_set(node)
+
+        entity_references: List[EntityReference] = []
+        for entity_instance in data_set.instance_set.entity_instances:
+            if len(entity_instance.defined_from) != 1:
+                continue
+            entity = self._semantic_model_lookup.get_entity_in_semantic_model(entity_instance.defined_from[0])
+            if entity is None:
+                raise RuntimeError(f"Invalid SemanticModelElementReference {entity_instance.defined_from[0]}")
+            if entity.identity == identity and entity_instance.spec.reference not in entity_references:
+                entity_references.append(entity_instance.spec.reference)
+        return tuple(entity_references)
+
     def _get_candidates_nodes_for_multi_hop(
         self, desired_linkable_spec: LinkableInstanceSpec, nodes: Sequence[DataflowPlanNode], join_type: SqlJoinType
     ) -> Sequence[MultiHopJoinCandidate]:
@@ -500,16 +525,22 @@ class PreJoinNodeProcessor:
         logger.debug(LazyFormat(lambda: f"Creating nodes for {desired_linkable_spec}"))
 
         for first_node_that_could_be_joined in nodes:
+            if first_node_that_could_be_joined.role_binding is not None:
+                continue
             data_set_of_first_node_that_could_be_joined = self._node_data_set_resolver.get_output_data_set(
                 first_node_that_could_be_joined
             )
 
-            # When joining on the entity, the first node needs the first and second entity links.
+            # When joining on the entity, the first node needs an entity with the same identity as the first entity link
+            # and the entity for the second link.
             if not (
-                self._node_contains_entity(
-                    node=first_node_that_could_be_joined,
-                    entity_reference=desired_linkable_spec.entity_links[0],
+                len(
+                    self._node_entity_references_with_identity(
+                        node=first_node_that_could_be_joined,
+                        identity=self._semantic_model_lookup.get_entity_identity(desired_linkable_spec.entity_links[0]),
+                    )
                 )
+                > 0
                 and self._node_contains_entity(
                     node=first_node_that_could_be_joined,
                     entity_reference=desired_linkable_spec.entity_links[1],
@@ -518,16 +549,18 @@ class PreJoinNodeProcessor:
                 continue
 
             for second_node_that_could_be_joined in nodes:
-                if not (
-                    self._node_contains_entity(
-                        node=second_node_that_could_be_joined,
-                        entity_reference=desired_linkable_spec.entity_links[1],
-                    )
-                ):
-                    continue
+                right_entity_references = self._node_entity_references_with_identity(
+                    node=second_node_that_could_be_joined,
+                    identity=self._semantic_model_lookup.get_entity_identity(desired_linkable_spec.entity_links[1]),
+                )
 
                 # Avoid loops between the same semantic models.
                 if second_node_that_could_be_joined.node_id == first_node_that_could_be_joined.node_id:
+                    continue
+
+                second_node_role_binding = second_node_that_could_be_joined.role_binding
+                second_node_role = second_node_role_binding.role if second_node_role_binding is not None else None
+                if second_node_role != desired_linkable_spec.role:
                     continue
 
                 data_set_of_second_node_that_can_be_joined = self._node_data_set_resolver.get_output_data_set(
@@ -543,60 +576,71 @@ class PreJoinNodeProcessor:
                 if desired_linkable_spec.element_name not in element_names_in_data_set:
                     continue
 
-                # The first and second nodes are joined by this entity
-                entity_reference_to_join_first_and_second_nodes = desired_linkable_spec.entity_links[1]
+                for right_entity_reference in right_entity_references:
+                    right_on_entity_reference = (
+                        None
+                        if right_entity_reference == desired_linkable_spec.entity_links[1]
+                        else right_entity_reference
+                    )
+                    # The first and second nodes are joined by this entity
+                    entity_reference_to_join_first_and_second_nodes = desired_linkable_spec.entity_links[1]
 
-                if not self._join_evaluator.is_valid_instance_set_join(
-                    left_instance_set=data_set_of_first_node_that_could_be_joined.instance_set,
-                    right_instance_set=data_set_of_second_node_that_can_be_joined.instance_set,
-                    on_entity_reference=entity_reference_to_join_first_and_second_nodes,
-                    right_node_is_aggregated_to_entity=second_node_that_could_be_joined.aggregated_to_elements
-                    == {entity_reference_to_join_first_and_second_nodes},
-                ):
-                    continue
+                    if not self._join_evaluator.is_valid_instance_set_join(
+                        left_instance_set=data_set_of_first_node_that_could_be_joined.instance_set,
+                        right_instance_set=data_set_of_second_node_that_can_be_joined.instance_set,
+                        on_entity_reference=entity_reference_to_join_first_and_second_nodes,
+                        right_node_is_aggregated_to_entity=second_node_that_could_be_joined.aggregated_to_elements
+                        == {right_entity_reference},
+                        right_on_entity_reference=right_on_entity_reference,
+                        right_role=second_node_role,
+                    ):
+                        continue
 
-                # Remove simple-metric inputs from the joined node.
-                specs = data_set_of_second_node_that_can_be_joined.instance_set.spec_set
-                selector_node_for_joinable = SelectorNode.create(
-                    parent_node=second_node_that_could_be_joined,
-                    include_specs=group_specs_by_type(
-                        specs.dimension_specs
-                        + specs.entity_specs
-                        + specs.time_dimension_specs
-                        + specs.group_by_metric_specs
-                    ),
-                )
-
-                join_on_partition_dimensions = self._partition_resolver.resolve_partition_dimension_joins(
-                    left_node_spec_set=data_set_of_first_node_that_could_be_joined.instance_set.spec_set,
-                    node_to_join_spec_set=data_set_of_second_node_that_can_be_joined.instance_set.spec_set,
-                )
-                join_on_partition_time_dimensions = self._partition_resolver.resolve_partition_time_dimension_joins(
-                    left_node_spec_set=data_set_of_first_node_that_could_be_joined.instance_set.spec_set,
-                    node_to_join_spec_set=data_set_of_second_node_that_can_be_joined.instance_set.spec_set,
-                )
-
-                multi_hop_join_candidates.append(
-                    MultiHopJoinCandidate(
-                        node_with_multi_hop_elements=JoinOnEntitiesNode.create(
-                            left_node=first_node_that_could_be_joined,
-                            join_targets=[
-                                JoinDescription(
-                                    join_node=selector_node_for_joinable,
-                                    join_on_entity=desired_linkable_spec.entity_links[1],
-                                    join_on_partition_dimensions=join_on_partition_dimensions,
-                                    join_on_partition_time_dimensions=join_on_partition_time_dimensions,
-                                    join_type=join_type,
-                                )
-                            ],
-                        ),
-                        lineage=MultiHopJoinCandidateLineage(
-                            first_node_to_join=first_node_that_could_be_joined,
-                            second_node_to_join=second_node_that_could_be_joined,
-                            join_second_node_by_entity=desired_linkable_spec.entity_links[1],
+                    # Remove simple-metric inputs from the joined node.
+                    specs = data_set_of_second_node_that_can_be_joined.instance_set.spec_set
+                    selector_node_for_joinable = SelectorNode.create(
+                        parent_node=second_node_that_could_be_joined,
+                        include_specs=group_specs_by_type(
+                            specs.dimension_specs
+                            + specs.entity_specs
+                            + specs.time_dimension_specs
+                            + specs.group_by_metric_specs
                         ),
                     )
-                )
+
+                    join_on_partition_dimensions = self._partition_resolver.resolve_partition_dimension_joins(
+                        left_node_spec_set=data_set_of_first_node_that_could_be_joined.instance_set.spec_set,
+                        node_to_join_spec_set=data_set_of_second_node_that_can_be_joined.instance_set.spec_set,
+                    )
+                    join_on_partition_time_dimensions = self._partition_resolver.resolve_partition_time_dimension_joins(
+                        left_node_spec_set=data_set_of_first_node_that_could_be_joined.instance_set.spec_set,
+                        node_to_join_spec_set=data_set_of_second_node_that_can_be_joined.instance_set.spec_set,
+                    )
+
+                    multi_hop_join_candidates.append(
+                        MultiHopJoinCandidate(
+                            node_with_multi_hop_elements=JoinOnEntitiesNode.create(
+                                left_node=first_node_that_could_be_joined,
+                                join_targets=[
+                                    JoinDescription(
+                                        join_node=selector_node_for_joinable,
+                                        join_on_entity=desired_linkable_spec.entity_links[1],
+                                        right_join_on_entity=right_on_entity_reference,
+                                        join_on_partition_dimensions=join_on_partition_dimensions,
+                                        join_on_partition_time_dimensions=join_on_partition_time_dimensions,
+                                        join_type=join_type if second_node_role is None else SqlJoinType.LEFT_OUTER,
+                                    )
+                                ],
+                            ),
+                            lineage=MultiHopJoinCandidateLineage(
+                                first_node_to_join=first_node_that_could_be_joined,
+                                second_node_to_join=second_node_that_could_be_joined,
+                                join_second_node_by_entity=desired_linkable_spec.entity_links[1],
+                                join_second_node_by_right_entity=right_on_entity_reference,
+                                second_node_role=second_node_role,
+                            ),
+                        )
+                    )
 
         for multi_hop_join_candidate in multi_hop_join_candidates:
             output_data_set = self._node_data_set_resolver.get_output_data_set(

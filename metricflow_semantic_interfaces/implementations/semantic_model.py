@@ -16,6 +16,7 @@ from metricflow_semantic_interfaces.implementations.elements.entity import Pydan
 from metricflow_semantic_interfaces.implementations.elements.measure import PydanticMeasure
 from metricflow_semantic_interfaces.implementations.metadata import PydanticMetadata
 from metricflow_semantic_interfaces.implementations.node_relation import PydanticNodeRelation
+from metricflow_semantic_interfaces.implementations.role_key import PydanticRoleKey
 from metricflow_semantic_interfaces.protocols import (
     ProtocolHint,
     SemanticModel,
@@ -59,6 +60,7 @@ class PydanticSemanticModel(HashableBaseModel, ModelWithMetadataParsing, Protoco
     measures: Sequence[PydanticMeasure] = Field(default_factory=list)
     dimensions: Sequence[PydanticDimension] = Field(default_factory=list)
     label: Optional[str] = None
+    role_key: Optional[PydanticRoleKey] = None
 
     metadata: Optional[PydanticMetadata]
     config: Optional[PydanticSemanticLayerElementConfig]

@@ -21,10 +21,15 @@ class PydanticEntity(HashableBaseModel, ModelWithMetadataParsing):
     description: Optional[str]
     type: EntityType
     role: Optional[str]
+    entity: Optional[str] = None
     expr: Optional[str] = None
     metadata: Optional[PydanticMetadata] = None
     label: Optional[str] = None
     config: Optional[PydanticSemanticLayerElementConfig]
+
+    @property
+    def identity(self) -> str:  # noqa: D102
+        return self.entity if self.entity is not None else self.name
 
     @property
     def reference(self) -> EntityReference:  # noqa: D102

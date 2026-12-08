@@ -12,6 +12,10 @@ from metricflow_semantic_interfaces.validations.agg_time_dimension import (
 from metricflow_semantic_interfaces.validations.dimension_const import DimensionConsistencyRule
 from metricflow_semantic_interfaces.validations.element_const import ElementConsistencyRule
 from metricflow_semantic_interfaces.validations.entities import NaturalEntityConfigurationRule
+from metricflow_semantic_interfaces.validations.entity_identities import (
+    EntityIdentityNamespaceRule,
+    EntityRoleDeprecationRule,
+)
 from metricflow_semantic_interfaces.validations.labels import (
     EntityLabelsRule,
     MetricLabelsRule,
@@ -34,6 +38,7 @@ from metricflow_semantic_interfaces.validations.metrics import (
 from metricflow_semantic_interfaces.validations.non_empty import NonEmptyRule
 from metricflow_semantic_interfaces.validations.primary_entity import PrimaryEntityRule
 from metricflow_semantic_interfaces.validations.reserved_keywords import ReservedKeywordsRule
+from metricflow_semantic_interfaces.validations.role_keys import SemanticModelRoleKeyRule
 from metricflow_semantic_interfaces.validations.saved_query import SavedQueryRule
 from metricflow_semantic_interfaces.validations.semantic_models import (
     SemanticModelDefaultsRule,
@@ -81,6 +86,9 @@ class SemanticManifestValidator(Generic[SemanticManifestT]):
         DimensionConsistencyRule[SemanticManifestT](),
         ElementConsistencyRule[SemanticManifestT](),
         NaturalEntityConfigurationRule[SemanticManifestT](),
+        EntityIdentityNamespaceRule[SemanticManifestT](),
+        EntityRoleDeprecationRule[SemanticManifestT](),
+        SemanticModelRoleKeyRule[SemanticManifestT](),
         MeasureConstraintAliasesRule[SemanticManifestT](),
         MetricMeasuresRule[SemanticManifestT](),
         CumulativeMetricRule[SemanticManifestT](),

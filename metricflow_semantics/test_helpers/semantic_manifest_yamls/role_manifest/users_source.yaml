@@ -1,0 +1,21 @@
+---
+semantic_model:
+  name: users_source
+  description: users_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: dim_role_users
+
+  dimensions:
+    - name: home_state
+      type: categorical
+
+  entities:
+    - name: user
+      type: primary
+      expr: user_id
+    - name: home_listing
+      entity: listing
+      type: foreign
+      expr: home_listing_id
