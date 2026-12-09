@@ -5,13 +5,14 @@ import time
 from collections.abc import Mapping
 
 from metricflow_semantics.dag.id_prefix import StaticIdPrefix
+from metricflow_semantics.dag.mf_dag import NodeId
 from metricflow_semantics.specs.dimension_spec import DimensionSpec
 from metricflow_semantics.specs.metric_spec import MetricSpec
 from metricflow_semantics.specs.query_spec import MetricFlowQuerySpec
 
-from metricflow_semantic_interfaces.references import EntityReference
 from metricflow.dataflow.builder.builder_cache import DataflowPlanBuilderCache
 from metricflow.dataflow.dataflow_plan import DataflowPlan, DataflowPlanNode
+from metricflow_semantic_interfaces.references import EntityReference
 from tests_metricflow.fixtures.manifest_fixtures import MetricFlowEngineTestFixture, SemanticManifestSetup
 
 logger = logging.getLogger(__name__)
@@ -31,8 +32,8 @@ def _query_spec(role_count: int) -> MetricFlowQuerySpec:
 
 
 def _role_bind_node_count(plan: DataflowPlan) -> int:
-    role_bind_node_ids: set[str] = set()
-    visited_node_ids: set[str] = set()
+    role_bind_node_ids: set[NodeId] = set()
+    visited_node_ids: set[NodeId] = set()
     pending: list[DataflowPlanNode] = [plan.sink_node]
     while pending:
         node = pending.pop()
