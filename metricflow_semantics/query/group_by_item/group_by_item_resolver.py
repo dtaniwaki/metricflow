@@ -306,14 +306,21 @@ class GroupByItemResolver:
             )
 
         annotated_spec = candidate_set.linkable_element_set.annotated_specs[0]
+        undeclared_value_suggestions = self._undeclared_value_suggestions(annotated_spec, role)
         invalid_role_reason = (
-            InvalidRoleReason.JOIN_INVALID_IN_ROLE
-            if join_invalid_in_role
-            else self._invalid_role_reason(annotated_spec)
+            InvalidRoleReason.VALUE_NOT_DECLARED
+            if undeclared_value_suggestions is not None
+            else (
+                InvalidRoleReason.JOIN_INVALID_IN_ROLE
+                if join_invalid_in_role
+                else self._invalid_role_reason(annotated_spec)
+            )
         )
         if invalid_role_reason is not None:
             input_suggestions: Sequence[str] = ()
-            if suggestion_generator is not None:
+            if undeclared_value_suggestions is not None:
+                input_suggestions = undeclared_value_suggestions
+            elif suggestion_generator is not None:
                 input_suggestions = suggestion_generator.input_suggestions(
                     self.resolve_available_items(
                         resolution_node=resolution_node,
@@ -342,6 +349,26 @@ class GroupByItemResolver:
             linkable_element_set=GroupByItemSet(annotated_specs=(role_bound_annotated_spec,)),
             issue_set=push_down_result.issue_set,
         )
+
+    def _undeclared_value_suggestions(self, annotated_spec: AnnotatedSpec, role: str) -> Optional[Tuple[str, ...]]:
+        """Return the declared values as suggestions if the item's role key declares values without the role."""
+        if annotated_spec.role_key is None or annotated_spec.element_type not in (
+            LinkableElementType.DIMENSION,
+            LinkableElementType.TIME_DIMENSION,
+        ):
+            return None
+        role_lookup = self._manifest_lookup.role_lookup
+        naming_scheme = ObjectBuilderNamingScheme()
+        for model_name in annotated_spec.origin_semantic_model_names:
+            role_key = role_lookup.role_key_for_dimension(model_name, annotated_spec.role_key)
+            if role_key is None or role_key.allows(role):
+                continue
+            suggestions = (
+                naming_scheme.input_str(annotated_spec.with_role(declared_value).spec)
+                for declared_value in role_key.allowed_values
+            )
+            return tuple(suggestion for suggestion in suggestions if suggestion is not None)
+        return None
 
     @staticmethod
     def _invalid_role_reason(annotated_spec: AnnotatedSpec) -> Optional[InvalidRoleReason]:

@@ -31,7 +31,7 @@ semantic_model:
 
   role_key:
     dimension: score_kind
-    values: [cleanliness, location]
+    values: [cleanliness, location, ambience, noise]
     entities:
       - entity: subject
         type: unique

@@ -180,12 +180,14 @@ def test_role_with_two_metrics(sg_06_role_key_manifest_lookup: SemanticManifestL
     assert resolution.linkable_element_set.annotated_specs[0].role == "peer"
 
 
-def test_undeclared_role_values_are_accepted(  # noqa: D103
+def test_values_outside_a_dynamic_role_key_are_accepted(  # noqa: D103
     sg_06_role_key_manifest_lookup: SemanticManifestLookup,
 ) -> None:
     for role in ("never_declared", "another_one", "peer"):
         resolution = _resolve_for_querying(
-            sg_06_role_key_manifest_lookup, ["bookings"], f"Dimension('listing__score_value', role='{role}')"
+            sg_06_role_key_manifest_lookup,
+            ["bookings"],
+            f"Dimension('owner__owner_rating', entity_path=['listing'], role='{role}')",
         )
         assert resolution.spec is not None and resolution.spec.role == role
 
