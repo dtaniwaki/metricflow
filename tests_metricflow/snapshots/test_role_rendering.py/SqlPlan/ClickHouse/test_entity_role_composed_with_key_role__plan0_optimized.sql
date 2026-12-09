@@ -4,15 +4,15 @@ sql_engine: ClickHouse
 ---
 WITH rb_0_cte AS (
   SELECT
-    grade AS grade__cleanliness
+    grade AS grade___cleanliness
     , subject_user_id AS subject
   FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
   WHERE score_kind = 'cleanliness'
 )
 
 SELECT
-  subq_17.grade__cleanliness AS guest__grade__cleanliness
-  , subq_19.grade__cleanliness AS host__grade__cleanliness
+  subq_17.grade___cleanliness AS guest__grade___cleanliness
+  , subq_19.grade___cleanliness AS host__grade___cleanliness
   , SUM(subq_14.__bookings) AS bookings
 FROM (
   SELECT
@@ -24,7 +24,7 @@ FROM (
 LEFT OUTER JOIN (
   SELECT
     subject
-    , grade__cleanliness
+    , grade___cleanliness
   FROM rb_0_cte
 ) subq_17
 ON
@@ -32,12 +32,12 @@ ON
 LEFT OUTER JOIN (
   SELECT
     subject
-    , grade__cleanliness
+    , grade___cleanliness
   FROM rb_0_cte
 ) subq_19
 ON
   subq_14.host = subq_19.subject
 GROUP BY
-  subq_17.grade__cleanliness
-  , subq_19.grade__cleanliness
+  subq_17.grade___cleanliness
+  , subq_19.grade___cleanliness
 SETTINGS join_use_nulls = 1

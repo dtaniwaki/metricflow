@@ -3,13 +3,13 @@ test_filename: test_role_rendering.py
 sql_engine: Trino
 ---
 -- Join Standard Outputs
--- Select: ['__bookings', 'listing__scored_at__month__cleanliness']
--- Select: ['__bookings', 'listing__scored_at__month__cleanliness']
+-- Select: ['__bookings', 'listing__scored_at__month___cleanliness']
+-- Select: ['__bookings', 'listing__scored_at__month___cleanliness']
 -- Aggregate Inputs for Simple Metrics
 -- Compute Metrics via Expressions
 -- Write to DataTable
 SELECT
-  subq_15.scored_at__month__cleanliness AS listing__scored_at__month__cleanliness
+  subq_15.scored_at__month___cleanliness AS listing__scored_at__month___cleanliness
   , SUM(subq_12.__bookings) AS bookings
 FROM (
   -- Read Elements From Semantic Model 'bookings_source'
@@ -22,9 +22,9 @@ FROM (
 LEFT OUTER JOIN (
   -- Read Elements From Semantic Model 'listing_scores_source'
   -- Bind Role: cleanliness
-  -- Select: ['scored_at__month__cleanliness', 'listing']
+  -- Select: ['scored_at__month___cleanliness', 'listing']
   SELECT
-    DATE_TRUNC('month', scored_at) AS scored_at__month__cleanliness
+    DATE_TRUNC('month', scored_at) AS scored_at__month___cleanliness
     , listing_id AS listing
   FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
   WHERE score_kind = 'cleanliness'
@@ -32,4 +32,4 @@ LEFT OUTER JOIN (
 ON
   subq_12.listing = subq_15.listing
 GROUP BY
-  subq_15.scored_at__month__cleanliness
+  subq_15.scored_at__month___cleanliness

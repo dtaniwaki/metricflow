@@ -3,8 +3,8 @@ test_filename: test_role_rendering.py
 sql_engine: Vertica
 ---
 -- Join Standard Outputs
--- Select: ['__bookings', 'listing__grade__cleanliness', 'listing__grade__location', 'listing__grade']
--- Select: ['__bookings', 'listing__grade__cleanliness', 'listing__grade__location', 'listing__grade']
+-- Select: ['__bookings', 'listing__grade___cleanliness', 'listing__grade___location', 'listing__grade']
+-- Select: ['__bookings', 'listing__grade___cleanliness', 'listing__grade___location', 'listing__grade']
 -- Aggregate Inputs for Simple Metrics
 -- Compute Metrics via Expressions
 -- Write to DataTable
@@ -19,8 +19,8 @@ WITH rss_36015_cte AS (
 
 SELECT
   subq_20.grade AS listing__grade
-  , subq_23.grade__cleanliness AS listing__grade__cleanliness
-  , subq_26.grade__location AS listing__grade__location
+  , subq_23.grade___cleanliness AS listing__grade___cleanliness
+  , subq_26.grade___location AS listing__grade___location
   , SUM(subq_18.__bookings) AS bookings
 FROM (
   -- Read Elements From Semantic Model 'bookings_source'
@@ -43,10 +43,10 @@ ON
 LEFT OUTER JOIN (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: cleanliness
-  -- Select: ['grade__cleanliness', 'listing']
+  -- Select: ['grade___cleanliness', 'listing']
   SELECT
     listing
-    , grade AS grade__cleanliness
+    , grade AS grade___cleanliness
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
 ) subq_23
@@ -55,10 +55,10 @@ ON
 LEFT OUTER JOIN (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: location
-  -- Select: ['grade__location', 'listing']
+  -- Select: ['grade___location', 'listing']
   SELECT
     listing
-    , grade AS grade__location
+    , grade AS grade___location
   FROM rss_36015_cte
   WHERE score_kind = 'location'
 ) subq_26
@@ -66,5 +66,5 @@ ON
   subq_18.listing = subq_26.listing
 GROUP BY
   subq_20.grade
-  , subq_23.grade__cleanliness
-  , subq_26.grade__location
+  , subq_23.grade___cleanliness
+  , subq_26.grade___location

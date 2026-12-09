@@ -11,25 +11,25 @@ WITH rss_36015_cte AS (
 )
 
 SELECT
-  subq_11.listing__grade__cleanliness AS listing__grade__cleanliness
-  , subq_14.grade__location AS listing__grade__location
+  subq_11.listing__grade___cleanliness AS listing__grade___cleanliness
+  , subq_14.grade___location AS listing__grade___location
 FROM (
   SELECT
-    grade AS listing__grade__cleanliness
+    grade AS listing__grade___cleanliness
     , listing
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
 ) subq_11
-LEFT OUTER JOIN (
+FULL OUTER JOIN (
   SELECT
     listing
-    , grade AS grade__location
+    , grade AS grade___location
   FROM rss_36015_cte
   WHERE score_kind = 'location'
 ) subq_14
 ON
   subq_11.listing = subq_14.listing
 GROUP BY
-  subq_11.listing__grade__cleanliness
-  , subq_14.grade__location
+  subq_11.listing__grade___cleanliness
+  , subq_14.grade___location
 SETTINGS join_use_nulls = 1

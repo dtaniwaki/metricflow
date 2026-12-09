@@ -4,19 +4,19 @@ sql_engine: ClickHouse
 ---
 WITH rb_0_cte AS (
   SELECT
-    grade AS grade__cleanliness
+    grade AS grade___cleanliness
     , listing_id AS listing
   FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
   WHERE score_kind = 'cleanliness'
 )
 
 SELECT
-  COALESCE(subq_30.listing__grade__cleanliness, subq_39.listing__grade__cleanliness) AS listing__grade__cleanliness
+  COALESCE(subq_30.listing__grade___cleanliness, subq_39.listing__grade___cleanliness) AS listing__grade___cleanliness
   , MAX(subq_30.bookings) AS bookings
   , MAX(subq_39.views) AS views
 FROM (
   SELECT
-    rb_0_cte.grade__cleanliness AS listing__grade__cleanliness
+    rb_0_cte.grade___cleanliness AS listing__grade___cleanliness
     , SUM(subq_22.__bookings) AS bookings
   FROM (
     SELECT
@@ -29,11 +29,11 @@ FROM (
   ON
     subq_22.listing = rb_0_cte.listing
   GROUP BY
-    rb_0_cte.grade__cleanliness
+    rb_0_cte.grade___cleanliness
 ) subq_30
 FULL OUTER JOIN (
   SELECT
-    rb_0_cte.grade__cleanliness AS listing__grade__cleanliness
+    rb_0_cte.grade___cleanliness AS listing__grade___cleanliness
     , SUM(subq_32.__views) AS views
   FROM (
     SELECT
@@ -46,10 +46,10 @@ FULL OUTER JOIN (
   ON
     subq_32.listing = rb_0_cte.listing
   GROUP BY
-    rb_0_cte.grade__cleanliness
+    rb_0_cte.grade___cleanliness
 ) subq_39
 ON
-  subq_30.listing__grade__cleanliness = subq_39.listing__grade__cleanliness
+  subq_30.listing__grade___cleanliness = subq_39.listing__grade___cleanliness
 GROUP BY
-  COALESCE(subq_30.listing__grade__cleanliness, subq_39.listing__grade__cleanliness)
+  COALESCE(subq_30.listing__grade___cleanliness, subq_39.listing__grade___cleanliness)
 SETTINGS join_use_nulls = 1

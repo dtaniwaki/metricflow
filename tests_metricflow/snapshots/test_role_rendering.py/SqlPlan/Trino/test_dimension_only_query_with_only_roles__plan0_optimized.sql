@@ -3,8 +3,8 @@ test_filename: test_role_rendering.py
 sql_engine: Trino
 ---
 -- Join Standard Outputs
--- Select: ['listing__grade__cleanliness', 'listing__grade__location']
--- Select: ['listing__grade__cleanliness', 'listing__grade__location']
+-- Select: ['listing__grade___cleanliness', 'listing__grade___location']
+-- Select: ['listing__grade___cleanliness', 'listing__grade___location']
 -- Write to DataTable
 WITH rss_36015_cte AS (
   -- Read Elements From Semantic Model 'listing_scores_source'
@@ -16,29 +16,29 @@ WITH rss_36015_cte AS (
 )
 
 SELECT
-  subq_11.listing__grade__cleanliness AS listing__grade__cleanliness
-  , subq_14.grade__location AS listing__grade__location
+  subq_11.listing__grade___cleanliness AS listing__grade___cleanliness
+  , subq_14.grade___location AS listing__grade___location
 FROM (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: cleanliness
   SELECT
-    grade AS listing__grade__cleanliness
+    grade AS listing__grade___cleanliness
     , listing
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
 ) subq_11
-LEFT OUTER JOIN (
+FULL OUTER JOIN (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: location
-  -- Select: ['grade__location', 'listing']
+  -- Select: ['grade___location', 'listing']
   SELECT
     listing
-    , grade AS grade__location
+    , grade AS grade___location
   FROM rss_36015_cte
   WHERE score_kind = 'location'
 ) subq_14
 ON
   subq_11.listing = subq_14.listing
 GROUP BY
-  subq_11.listing__grade__cleanliness
-  , subq_14.grade__location
+  subq_11.listing__grade___cleanliness
+  , subq_14.grade___location

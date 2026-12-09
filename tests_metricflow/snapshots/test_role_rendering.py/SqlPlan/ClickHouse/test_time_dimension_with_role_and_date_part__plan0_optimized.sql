@@ -3,7 +3,7 @@ test_filename: test_role_rendering.py
 sql_engine: ClickHouse
 ---
 SELECT
-  subq_15.scored_at__extract_year__cleanliness AS listing__scored_at__extract_year__cleanliness
+  subq_15.scored_at__extract_year___cleanliness AS listing__scored_at__extract_year___cleanliness
   , SUM(subq_12.__bookings) AS bookings
 FROM (
   SELECT
@@ -13,7 +13,7 @@ FROM (
 ) subq_12
 LEFT OUTER JOIN (
   SELECT
-    toYear(scored_at) AS scored_at__extract_year__cleanliness
+    toYear(scored_at) AS scored_at__extract_year___cleanliness
     , listing_id AS listing
   FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
   WHERE score_kind = 'cleanliness'
@@ -21,5 +21,5 @@ LEFT OUTER JOIN (
 ON
   subq_12.listing = subq_15.listing
 GROUP BY
-  subq_15.scored_at__extract_year__cleanliness
+  subq_15.scored_at__extract_year___cleanliness
 SETTINGS join_use_nulls = 1

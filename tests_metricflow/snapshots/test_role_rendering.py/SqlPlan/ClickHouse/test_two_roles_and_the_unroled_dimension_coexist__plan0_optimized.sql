@@ -12,8 +12,8 @@ WITH rss_36015_cte AS (
 
 SELECT
   subq_20.grade AS listing__grade
-  , subq_23.grade__cleanliness AS listing__grade__cleanliness
-  , subq_26.grade__location AS listing__grade__location
+  , subq_23.grade___cleanliness AS listing__grade___cleanliness
+  , subq_26.grade___location AS listing__grade___location
   , SUM(subq_18.__bookings) AS bookings
 FROM (
   SELECT
@@ -32,7 +32,7 @@ ON
 LEFT OUTER JOIN (
   SELECT
     listing
-    , grade AS grade__cleanliness
+    , grade AS grade___cleanliness
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
 ) subq_23
@@ -41,7 +41,7 @@ ON
 LEFT OUTER JOIN (
   SELECT
     listing
-    , grade AS grade__location
+    , grade AS grade___location
   FROM rss_36015_cte
   WHERE score_kind = 'location'
 ) subq_26
@@ -49,6 +49,6 @@ ON
   subq_18.listing = subq_26.listing
 GROUP BY
   subq_20.grade
-  , subq_23.grade__cleanliness
-  , subq_26.grade__location
+  , subq_23.grade___cleanliness
+  , subq_26.grade___location
 SETTINGS join_use_nulls = 1
