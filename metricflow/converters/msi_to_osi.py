@@ -78,6 +78,11 @@ class MSIToOSIConverter:
                 issues.append(
                     ConverterIssue(issue_type=ConverterIssueType.HIERARCHY_DROPPED, element_name=hierarchy.name)
                 )
+            for entity in sm.entities:
+                if entity.identity != entity.name:
+                    issues.append(
+                        ConverterIssue(issue_type=ConverterIssueType.ENTITY_IDENTITY_DROPPED, element_name=entity.name)
+                    )
 
         for semantic_model in manifest.semantic_models:
             for dimension in semantic_model.dimensions:

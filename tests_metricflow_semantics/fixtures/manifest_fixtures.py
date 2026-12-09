@@ -25,6 +25,7 @@ from metricflow_semantics.test_helpers.semantic_manifest_yamls.multi_hop_join_ma
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.partitioned_multi_hop_join_manifest import (
     PARTITIONED_MULTI_HOP_JOIN_MANIFEST_ANCHOR,
 )
+from metricflow_semantics.test_helpers.semantic_manifest_yamls.role_manifest import ROLE_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.scd_manifest import SCD_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_00_minimal_manifest import SG_00_MINIMAL_MANIFEST
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_02_single_join import SG_02_SINGLE_JOIN
@@ -56,6 +57,11 @@ def simple_semantic_manifest_lookup(  # noqa: D103
     simple_semantic_manifest: PydanticSemanticManifest,
 ) -> SemanticManifestLookup:
     return SemanticManifestLookup(simple_semantic_manifest)
+
+
+@pytest.fixture(scope="session")
+def role_manifest(template_mapping: Dict[str, str]) -> PydanticSemanticManifest:  # noqa: D103
+    return mf_load_manifest_from_yaml_directory(ROLE_MANIFEST_ANCHOR.directory, template_mapping)
 
 
 @pytest.fixture(scope="session")

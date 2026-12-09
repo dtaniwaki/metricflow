@@ -76,6 +76,15 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
                     entity_name=join_descriptor.entity_name,
                     model_id=right_model_id,
                 )
+                if join_descriptor.entity_name != join_descriptor.right_entity_name:
+                    # The link name is the name of the entity on the left, so a node for that name is needed on the
+                    # right model.
+                    edge_list.append(
+                        EntityRelationshipEdge.create(
+                            tail_node=right_entity_node,
+                            head_node=JoinedModelNode.get_instance(right_model_id),
+                        )
+                    )
                 # Add an edge from the joined-model node to the configured-entity node.
                 edge_list.append(
                     JoinToModelEdge.create(

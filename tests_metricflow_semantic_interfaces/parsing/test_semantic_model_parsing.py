@@ -3,6 +3,7 @@ from __future__ import annotations
 import textwrap
 
 from metricflow_semantic_interfaces.parsing.dir_to_model import (
+    SemanticManifestBuildResult,
     parse_yaml_files_to_semantic_manifest,
 )
 from metricflow_semantic_interfaces.parsing.objects import YamlConfigFile
@@ -830,3 +831,33 @@ def test_semantic_model_hierarchy_level_with_unknown_key_parsing() -> None:
     build_result = parse_yaml_files_to_semantic_manifest(files=[file, EXAMPLE_PROJECT_CONFIGURATION_YAML_CONFIG_FILE])
 
     assert build_result.issues.has_blocking_issues
+
+
+def _parse_semantic_model_yaml(body: str) -> SemanticManifestBuildResult:
+    file = YamlConfigFile(filepath="test_dir/inline_for_test", contents=textwrap.dedent(body))
+    return parse_yaml_files_to_semantic_manifest(files=[file, EXAMPLE_PROJECT_CONFIGURATION_YAML_CONFIG_FILE])
+
+
+def test_entity_identity_parsing() -> None:
+    """Test that `entity` is parsed as the identity of an entity and is absent by default."""
+    build_result = _parse_semantic_model_yaml(
+        """\
+        semantic_model:
+          name: bookings
+          node_relation:
+            alias: bookings
+            schema_name: some_schema
+          entities:
+            - name: booking
+              type: primary
+            - name: guest
+              entity: user
+              type: foreign
+              expr: guest_user_id
+        """
+    )
+
+    assert not build_result.issues.has_blocking_issues
+    booking, guest = build_result.semantic_manifest.semantic_models[0].entities
+    assert booking.entity is None
+    assert guest.entity == "user"

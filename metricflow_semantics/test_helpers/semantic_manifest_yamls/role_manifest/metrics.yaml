@@ -1,0 +1,16 @@
+---
+metric:
+  name: bookings_by_guests_in_ca
+  description: bookings where the guest lives in ca
+  type: simple
+  type_params:
+    measure: bookings
+  filter: "{{ Dimension('guest__home_state') }} = 'ca'"
+---
+metric:
+  name: bookings_by_hosts_in_ca
+  description: bookings where the host lives in ca
+  type: simple
+  type_params:
+    measure: bookings
+  filter: "{{ Dimension('host__home_state') }} = 'ca'"

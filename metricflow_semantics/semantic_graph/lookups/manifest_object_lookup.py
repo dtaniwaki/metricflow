@@ -15,7 +15,7 @@ from metricflow_semantics.semantic_graph.lookups.simple_metric_model_object_look
 from metricflow_semantics.semantic_graph.model_id import SemanticModelId
 from metricflow_semantics.time.granularity import ExpandedTimeGranularity
 from metricflow_semantics.time.time_spine_source import TimeSpineSource
-from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet, MutableOrderedSet, OrderedSet
+from metricflow_semantics.toolkit.collections.ordered_set import MutableOrderedSet, OrderedSet
 from metricflow_semantics.toolkit.mf_logging.attribute_pretty_format import AttributeMapping, AttributePrettyFormattable
 from metricflow_semantics.toolkit.mf_logging.lazy_formattable import LazyFormat
 from metricflow_semantics.toolkit.mf_type_aliases import AnyLengthTuple, Pair, T
@@ -127,21 +127,13 @@ class ManifestObjectLookup(AttributePrettyFormattable):
         }
 
     @cached_property
-    def entity_name_to_model_lookups(self) -> Mapping[str, OrderedSet[ModelObjectLookup]]:
-        """Mapping from the entity name to the model lookups that have the entity."""
-        entity_name_to_model_lookups: dict[str, MutableOrderedSet[ModelObjectLookup]] = defaultdict(MutableOrderedSet)
+    def entity_identity_to_model_ids(self) -> Mapping[str, OrderedSet[SemanticModelId]]:
+        """Mapping from an entity identity to the IDs of the semantic models that have an entity with it."""
+        identity_to_model_ids: dict[str, MutableOrderedSet[SemanticModelId]] = defaultdict(MutableOrderedSet)
         for model_id, lookup in self.model_id_to_lookup.items():
-            for entity in lookup.semantic_model.entities:
-                entity_name_to_model_lookups[entity.name].add(lookup)
-        return entity_name_to_model_lookups
-
-    @cached_property
-    def entity_name_to_model_ids(self) -> Mapping[str, OrderedSet[SemanticModelId]]:
-        """Mapping from the entity name to the IDs of the semantic models that contain it."""
-        return {
-            entity_name: FrozenOrderedSet(model_lookup.model_id for model_lookup in model_lookups)
-            for entity_name, model_lookups in self.entity_name_to_model_lookups.items()
-        }
+            for identity in lookup.entity_lookup.entity_identity_to_names:
+                identity_to_model_ids[identity].add(model_id)
+        return {identity: model_ids.as_frozen() for identity, model_ids in identity_to_model_ids.items()}
 
     def get_metric(self, metric_name: str) -> Metric:  # noqa: D102
         return self._lookup_object(

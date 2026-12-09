@@ -13,6 +13,10 @@ from metricflow_semantic_interfaces.validations.dimension_const import Dimension
 from metricflow_semantic_interfaces.validations.dimension_value_column import DimensionValueColumnRule
 from metricflow_semantic_interfaces.validations.element_const import ElementConsistencyRule
 from metricflow_semantic_interfaces.validations.entities import NaturalEntityConfigurationRule
+from metricflow_semantic_interfaces.validations.entity_identities import (
+    EntityIdentityNamespaceRule,
+    EntityRoleDeprecationRule,
+)
 from metricflow_semantic_interfaces.validations.hierarchies import SemanticModelHierarchiesRule
 from metricflow_semantic_interfaces.validations.labels import (
     EntityLabelsRule,
@@ -88,6 +92,8 @@ class SemanticManifestValidator(Generic[SemanticManifestT]):
         DimensionValueColumnRule[SemanticManifestT](),
         ElementConsistencyRule[SemanticManifestT](),
         NaturalEntityConfigurationRule[SemanticManifestT](),
+        EntityIdentityNamespaceRule[SemanticManifestT](),
+        EntityRoleDeprecationRule[SemanticManifestT](),
         MeasureConstraintAliasesRule[SemanticManifestT](),
         MetricMeasuresRule[SemanticManifestT](),
         CumulativeMetricRule[SemanticManifestT](),

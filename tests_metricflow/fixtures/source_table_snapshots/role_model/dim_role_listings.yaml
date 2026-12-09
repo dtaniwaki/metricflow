@@ -1,0 +1,10 @@
+table_snapshot:
+  table_name: dim_role_listings
+  column_definitions:
+    - name: listing_id
+      type: STRING
+    - name: country
+      type: STRING
+  rows:
+    - ["l1", "us"]
+    - ["l2", "ca"]

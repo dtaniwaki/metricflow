@@ -152,7 +152,11 @@ class SqlPlanJoinBuilder:
             left_data_set_entity_cols = [c.column_name for c in left_data_set_entity_column_associations]
 
             # Figure out which columns in the "right" data set correspond to the entity that we want to join on.
-            right_data_set_column_associations = right_data_set.data_set.column_associations_for_entity(join_on_entity)
+            right_join_on_entity = join_description.right_entity
+            assert right_join_on_entity is not None
+            right_data_set_column_associations = right_data_set.data_set.column_associations_for_entity(
+                right_join_on_entity
+            )
             right_data_set_entity_cols = [c.column_name for c in right_data_set_column_associations]
 
             assert len(left_data_set_entity_cols) == len(right_data_set_entity_cols), (

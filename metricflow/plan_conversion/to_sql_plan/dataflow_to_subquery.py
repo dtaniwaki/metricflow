@@ -463,7 +463,9 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
             if join_on_entity:
                 # Remove any instances that already have the join_on_entity as the leading link. This will prevent a duplicate
                 # entity link when we add it in the next step.
-                right_instance_set_filtered = FilterLinkableInstancesWithLeadingLink(join_on_entity).transform(
+                right_join_on_entity = join_description.right_entity
+                assert right_join_on_entity is not None
+                right_instance_set_filtered = FilterLinkableInstancesWithLeadingLink(right_join_on_entity).transform(
                     right_data_set.instance_set
                 )
 

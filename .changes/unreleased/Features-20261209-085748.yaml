@@ -1,0 +1,6 @@
+kind: Features
+body: Add entity identity (`entity`) so that differently named entities of the same identity join, and deprecate the unused entity `role` field
+time: 2026-12-09T08:57:48.060795+09:00
+custom:
+    Author: dtaniwaki
+    Issue: "240"

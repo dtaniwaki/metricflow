@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Optional
 
 from metricflow_semantics.instances import EntityInstance, InstanceSet
 from metricflow_semantics.model.semantics.semantic_model_join_evaluator import SemanticModelJoinEvaluator
@@ -46,8 +46,15 @@ class JoinDataflowOutputValidator:
         right_instance_set: InstanceSet,
         on_entity_reference: EntityReference,
         right_node_is_aggregated_to_entity: bool = False,
+        right_on_entity_reference: Optional[EntityReference] = None,
     ) -> bool:
-        """Return true if the instance sets can be joined using the given entity."""
+        """Return true if the instance sets can be joined using the given entity.
+
+        `right_on_entity_reference` is the entity in the right instance set when its name differs from the left.
+        """
+        right_entity_reference = (
+            right_on_entity_reference if right_on_entity_reference is not None else on_entity_reference
+        )
         left_semantic_model_reference = self._semantic_model_of_entity_in_instance_set(
             instance_set=left_instance_set, entity_reference=on_entity_reference
         )
@@ -60,7 +67,7 @@ class JoinDataflowOutputValidator:
             possible_right_entities = [
                 entity_instance
                 for entity_instance in right_instance_set.entity_instances
-                if entity_instance.spec.reference == on_entity_reference
+                if entity_instance.spec.reference == right_entity_reference
             ]
             if len(possible_right_entities) != 1:
                 return False
@@ -74,7 +81,8 @@ class JoinDataflowOutputValidator:
                 ),
                 right_semantic_model_reference=JoinDataflowOutputValidator._semantic_model_of_entity_in_instance_set(
                     instance_set=right_instance_set,
-                    entity_reference=on_entity_reference,
+                    entity_reference=right_entity_reference,
                 ),
                 on_entity_reference=on_entity_reference,
+                right_on_entity_reference=right_on_entity_reference,
             )
