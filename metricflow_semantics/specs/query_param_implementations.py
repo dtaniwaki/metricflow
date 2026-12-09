@@ -65,8 +65,7 @@ class TimeDimensionParameter(ProtocolHint[TimeDimensionQueryParameter]):
             spec_pattern=EntityLinkPattern(
                 SpecPatternParameterSet.from_parameters(
                     fields_to_compare=TimeDimensionPattern.get_fields_to_compare(
-                        time_granularity_name=self.grain,
-                        date_part=self.date_part,
+                        time_granularity_name=self.grain, date_part=self.date_part
                     ),
                     element_name=name_structure.element_name,
                     entity_links=tuple(EntityReference(link_name) for link_name in name_structure.entity_link_names),
