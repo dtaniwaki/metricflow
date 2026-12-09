@@ -160,12 +160,7 @@ class EntityLinkPattern(SpecPattern):
 
         other_keys_to_check = set(
             field_to_compare.value for field_to_compare in self.parameter_set.fields_to_compare
-        ).difference(
-            {
-                ParameterSetField.ENTITY_LINKS.value,
-                ParameterSetField.TIME_GRANULARITY.value,
-            }
-        )
+        ).difference({ParameterSetField.ENTITY_LINKS.value, ParameterSetField.TIME_GRANULARITY.value})
 
         matching_specs: List[LinkableInstanceSpec] = []
         parameter_set_values = tuple(getattr(self.parameter_set, key_to_check) for key_to_check in other_keys_to_check)

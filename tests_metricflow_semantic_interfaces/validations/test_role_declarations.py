@@ -147,6 +147,7 @@ def test_role_key_valid() -> None:  # noqa: D103
         """\
         role_key:
           dimension: score_kind
+          values: dynamic
           entities:
             - entity: subject
               type: unique
@@ -170,6 +171,7 @@ def test_role_key_invalid_role_values(role: str) -> None:  # noqa: D103
         """\
         role_key:
           dimension: score_kind
+          values: dynamic
           entities:
             - entity: subject
               role_types:
@@ -189,6 +191,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
         f"""\
         role_key:
           dimension: score_kind
+          values: dynamic
           entities:
             - entity: subject
               role_types:
@@ -204,6 +207,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: missing_dimension
+              values: dynamic
             """,
             "The role key dimension `missing_dimension` of semantic model `listing_scores` is not a dimension",
         ),
@@ -211,6 +215,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: scored_at
+              values: dynamic
             """,
             "The role key dimension `scored_at` of semantic model `listing_scores` must be categorical",
         ),
@@ -218,6 +223,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: valid_from
+              values: dynamic
             """,
             "The role key dimension `valid_from` of semantic model `listing_scores` must be categorical",
         ),
@@ -225,6 +231,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: score_kind
+              values: dynamic
               entities:
                 - entity: missing_entity
             """,
@@ -234,6 +241,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: score_kind
+              values: dynamic
               entities:
                 - entity: subject
                 - entity: subject
@@ -244,6 +252,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: score_kind
+              values: dynamic
               entities:
                 - entity: subject
                   type: natural
@@ -254,6 +263,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: score_kind
+              values: dynamic
               entities:
                 - entity: subject
                   role_types:
@@ -265,6 +275,7 @@ def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
             """\
             role_key:
               dimension: score_kind
+              values: dynamic
               entities:
                 - entity: subject
                   role_types:
@@ -285,6 +296,7 @@ def test_role_key_validity_window_dimension_rejected() -> None:  # noqa: D103
         """\
         role_key:
           dimension: valid_from
+          values: dynamic
         """
     )
     results = SemanticManifestValidator[PydanticSemanticManifest](
@@ -299,6 +311,7 @@ def test_same_role_for_different_entities_valid() -> None:  # noqa: D103
         """\
         role_key:
           dimension: score_kind
+          values: dynamic
           entities:
             - entity: subject
               role_types:
@@ -374,3 +387,69 @@ def test_deprecated_role_still_parses() -> None:  # noqa: D103
     manifest = _manifest(bookings_yaml)
     bookings = next(model for model in manifest.semantic_models if model.name == "bookings")
     assert bookings.entities[0].role == "legacy_role"
+
+
+def _role_key_with_values(values: str, role_types: str = "") -> str:
+    return (
+        textwrap.dedent(
+            f"""\
+        role_key:
+          dimension: score_kind
+          values: {values}
+          entities:
+            - entity: subject
+        """
+        )
+        + textwrap.indent(textwrap.dedent(role_types), "      ")
+    )
+
+
+def test_role_key_declared_values_valid() -> None:  # noqa: D103
+    _validate_role_key(
+        _role_key_with_values(
+            "[cleanliness, location]",
+            """\
+            role_types:
+              - {role: location, type: primary}
+            """,
+        )
+    )
+
+
+def test_role_key_duplicate_values_rejected() -> None:  # noqa: D103
+    with pytest.raises(SemanticManifestValidationException, match="role value `location`.*declared more than once"):
+        _validate_role_key(_role_key_with_values("[cleanliness, location, location]"))
+
+
+def test_role_key_invalid_declared_value_rejected() -> None:  # noqa: D103
+    manifest = _role_key_manifest(_role_key_with_values("[cleanliness]"))
+    role_key = manifest.semantic_models[0].role_key
+    assert role_key is not None
+    role_key.values = ["clean__liness"]
+    with pytest.raises(SemanticManifestValidationException, match="role value `clean__liness`.*must be lowercase"):
+        _validate(manifest, SemanticModelRoleKeyRule[PydanticSemanticManifest]())
+
+
+def test_role_key_role_type_outside_declared_values_rejected() -> None:  # noqa: D103
+    with pytest.raises(SemanticManifestValidationException, match="role `comfort`.*not one of the role values"):
+        _validate_role_key(
+            _role_key_with_values(
+                "[cleanliness, location]",
+                """\
+                role_types:
+                  - {role: comfort, type: primary}
+                """,
+            )
+        )
+
+
+def test_role_key_role_type_with_dynamic_values_valid() -> None:  # noqa: D103
+    _validate_role_key(
+        _role_key_with_values(
+            "dynamic",
+            """\
+            role_types:
+              - {role: comfort, type: primary}
+            """,
+        )
+    )

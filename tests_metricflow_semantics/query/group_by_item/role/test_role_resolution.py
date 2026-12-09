@@ -75,7 +75,7 @@ def test_dimension_with_role(sg_06_role_key_manifest_lookup: SemanticManifestLoo
     assert resolution.spec == DimensionSpec(
         element_name="score_value", entity_links=(EntityReference("listing"),), role="peer"
     )
-    assert resolution.spec.dunder_name == "listing__score_value__peer"  # type: ignore[union-attr]
+    assert resolution.spec.dunder_name == "listing__score_value___peer"  # type: ignore[union-attr]
     annotated_spec = resolution.linkable_element_set.annotated_specs[0]
     assert annotated_spec.role == "peer"
     assert annotated_spec.role_key == "score_kind"
@@ -119,7 +119,7 @@ def test_time_dimension_with_grain_and_role(  # noqa: D103
     assert spec.role == "peer"
     assert spec.time_granularity is not None
     assert spec.time_granularity.base_granularity is TimeGranularity.MONTH
-    assert spec.dunder_name == "listing__scored_at__month__peer"
+    assert spec.dunder_name == "listing__scored_at__month___peer"
     assert resolution.linkable_element_set.annotated_specs[0].role == "peer"
 
 

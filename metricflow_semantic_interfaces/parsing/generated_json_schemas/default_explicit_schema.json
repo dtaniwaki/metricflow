@@ -799,10 +799,27 @@
                         "$ref": "#/definitions/role_key_entity_schema"
                     },
                     "type": "array"
+                },
+                "values": {
+                    "oneOf": [
+                        {
+                            "enum": [
+                                "dynamic"
+                            ]
+                        },
+                        {
+                            "items": {
+                                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$(?!\\n)",
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    ]
                 }
             },
             "required": [
-                "dimension"
+                "dimension",
+                "values"
             ],
             "type": "object"
         },

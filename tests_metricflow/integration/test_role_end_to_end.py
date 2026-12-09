@@ -52,7 +52,7 @@ def test_two_roles(engine: MetricFlowEngine) -> None:  # noqa: D103
     rows = _rows(
         engine,
         (_CLEANLINESS, _LOCATION),
-        ("listing__grade__cleanliness", "listing__grade__location", "bookings"),
+        ("listing__grade___cleanliness", "listing__grade___location", "bookings"),
     )
 
     assert rows == {("A", "B", 2), ("C", None, 2)}
@@ -62,14 +62,14 @@ def test_two_roles_and_the_unroled_item_coexist(engine: MetricFlowEngine) -> Non
     rows = _rows(
         engine,
         (_CLEANLINESS, _LOCATION, "listing__grade"),
-        ("listing__grade", "listing__grade__cleanliness", "listing__grade__location", "bookings"),
+        ("listing__grade", "listing__grade___cleanliness", "listing__grade___location", "bookings"),
     )
 
     assert rows == {("G1", "A", "B", 2), ("G2", "C", None, 2)}
 
 
 def test_one_role_alone(engine: MetricFlowEngine) -> None:  # noqa: D103
-    rows = _rows(engine, (_CLEANLINESS,), ("listing__grade__cleanliness", "bookings"))
+    rows = _rows(engine, (_CLEANLINESS,), ("listing__grade___cleanliness", "bookings"))
 
     assert rows == {("A", 2), ("C", 2)}
 
@@ -78,7 +78,7 @@ def test_entity_role_and_key_role(engine: MetricFlowEngine) -> None:  # noqa: D1
     rows = _rows(
         engine,
         ("Dimension('guest__grade', role='cleanliness')", "host__home_state"),
-        ("host__home_state", "guest__grade__cleanliness", "bookings"),
+        ("host__home_state", "guest__grade___cleanliness", "bookings"),
     )
 
     assert rows == {("tx", "A", 1), ("tx", "C", 1), ("ca", None, 1), ("ny", "A", 1)}
@@ -88,7 +88,7 @@ def test_time_dimension_with_role_and_grain(engine: MetricFlowEngine) -> None:  
     rows = _rows(
         engine,
         ("TimeDimension('listing__scored_at', 'month', role='cleanliness')",),
-        ("listing__scored_at__month__cleanliness", "bookings"),
+        ("listing__scored_at__month___cleanliness", "bookings"),
     )
 
     assert rows == {(datetime(2020, 1, 1), 4)}
@@ -106,7 +106,7 @@ def test_roled_item_in_where_filter(engine: MetricFlowEngine) -> None:  # noqa: 
 
 
 def test_dimension_only_with_only_a_roled_item(engine: MetricFlowEngine) -> None:  # noqa: D103
-    rows = _rows(engine, (_CLEANLINESS,), ("listing__grade__cleanliness",), metric_names=())
+    rows = _rows(engine, (_CLEANLINESS,), ("listing__grade___cleanliness",), metric_names=())
 
     assert rows == {("A",), ("C",)}
 
@@ -115,7 +115,7 @@ def test_dimension_only_with_two_roles(engine: MetricFlowEngine) -> None:  # noq
     rows = _rows(
         engine,
         (_CLEANLINESS, _LOCATION),
-        ("listing__grade__cleanliness", "listing__grade__location"),
+        ("listing__grade___cleanliness", "listing__grade___location"),
         metric_names=(),
     )
 

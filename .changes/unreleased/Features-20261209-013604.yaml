@@ -1,6 +1,0 @@
-kind: Features
-body: Add key roles. A semantic model `role_key` names a dimension whose values are roles, so that a group-by item can be queried in a role with `role` in the object builder syntax or as a `__<role>` suffix.
-time: 2026-12-09T01:36:04.645619+09:00
-custom:
-    Author: dtaniwaki
-    Issue: "240"

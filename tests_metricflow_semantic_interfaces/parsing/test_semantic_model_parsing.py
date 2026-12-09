@@ -730,6 +730,7 @@ def test_role_key_parsing() -> None:
               type: categorical
           role_key:
             dimension: score_kind
+            values: [location, cleanliness]
             entities:
               - entity: subject
                 type: unique
@@ -797,6 +798,7 @@ def test_role_key_with_unknown_key_parsing() -> None:
             schema_name: some_schema
           role_key:
             dimension: score_kind
+            values: dynamic
             entities:
               - entity: subject
                 rename: guest
@@ -818,6 +820,7 @@ def test_role_key_invalid_role_value_parsing(role: str) -> None:
             schema_name: some_schema
           role_key:
             dimension: score_kind
+            values: dynamic
             entities:
               - entity: subject
                 role_types:
@@ -841,6 +844,7 @@ def test_role_key_valid_role_value_parsing(role: str) -> None:
             schema_name: some_schema
           role_key:
             dimension: score_kind
+            values: dynamic
             entities:
               - entity: subject
                 role_types:
@@ -850,3 +854,49 @@ def test_role_key_valid_role_value_parsing(role: str) -> None:
     )
 
     assert not build_result.issues.has_blocking_issues
+
+
+def _role_key_build_result(values_yaml: str) -> SemanticManifestBuildResult:
+    return _parse_semantic_model_yaml(
+        f"""\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          role_key:
+            dimension: score_kind
+            {values_yaml}
+        """
+    )
+
+
+def test_role_key_without_values_parsing() -> None:
+    """Test that a role key must declare its values."""
+    assert _role_key_build_result("entities: []").issues.has_blocking_issues
+
+
+@pytest.mark.parametrize("values", ["[a__b]", "[A]", "[_a]", "[a_]", "[1, 2]", "other", "x", "{a: b}", "null"])
+def test_role_key_invalid_values_parsing(values: str) -> None:
+    """Test that the schema rejects values that are neither `dynamic` nor a list of valid role values."""
+    assert _role_key_build_result(f"values: {values}").issues.has_blocking_issues
+
+
+def test_role_key_values_accessors_parsing() -> None:
+    """Test the accessors for a declared list and for `dynamic`."""
+    declared_result = _role_key_build_result("values: [cleanliness, location]")
+    assert not declared_result.issues.has_blocking_issues
+    declared = declared_result.semantic_manifest.semantic_models[0].role_key
+    assert declared is not None
+    assert not declared.is_dynamic
+    assert tuple(declared.allowed_values) == ("cleanliness", "location")
+    assert declared.allows("location")
+    assert not declared.allows("cleanlinessx")
+
+    dynamic_result = _role_key_build_result("values: dynamic")
+    assert not dynamic_result.issues.has_blocking_issues
+    dynamic = dynamic_result.semantic_manifest.semantic_models[0].role_key
+    assert dynamic is not None
+    assert dynamic.is_dynamic
+    assert tuple(dynamic.allowed_values) == ()
+    assert dynamic.allows("anything")
