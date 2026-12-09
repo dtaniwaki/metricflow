@@ -1,0 +1,6 @@
+kind: Fixes
+body: Raise the intended error instead of a TypeError when annotated specs cannot be merged
+time: 2026-12-09T11:12:49.557191+09:00
+custom:
+    Author: dtaniwaki
+    Issue: "9"
