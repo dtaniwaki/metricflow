@@ -64,6 +64,11 @@ class ClickHouseSqlExpressionRenderer(DefaultSqlExpressionRenderer):
     Reference: https://clickhouse.com/docs/en/sql-reference/functions
     """
 
+    @staticmethod
+    @override
+    def escape_string_literal_value(value: str) -> str:
+        return value.replace("\\", "\\\\").replace("'", "''")
+
     sql_engine = SqlEngine.CLICKHOUSE
 
     @property

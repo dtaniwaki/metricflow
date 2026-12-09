@@ -35,6 +35,11 @@ class BigQuerySqlExpressionRenderer(DefaultSqlExpressionRenderer):
 
     sql_engine = SqlEngine.BIGQUERY
 
+    @staticmethod
+    @override
+    def escape_string_literal_value(value: str) -> str:
+        return value.replace("\\", "\\\\").replace("'", "\\'")
+
     @property
     @override
     def double_data_type(self) -> str:
