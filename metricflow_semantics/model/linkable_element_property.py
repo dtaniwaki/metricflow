@@ -29,6 +29,10 @@ class GroupByItemProperty(Enum):
     METRIC = "metric"
     # A time dimension with a DatePart.
     DATE_PART = "date_part"
+    # A dimension or time dimension of a semantic model with a role key. It accepts a role in a query.
+    ROLEABLE = "roleable"
+    # An item that can only be reached with a role because the join needs the entity type that the role provides.
+    ROLE_ONLY = "role_only"
 
     @staticmethod
     def all_properties() -> FrozenSet[GroupByItemProperty]:  # noqa: D102

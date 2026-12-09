@@ -38,6 +38,7 @@ from metricflow_semantic_interfaces.validations.metrics import (
 from metricflow_semantic_interfaces.validations.non_empty import NonEmptyRule
 from metricflow_semantic_interfaces.validations.primary_entity import PrimaryEntityRule
 from metricflow_semantic_interfaces.validations.reserved_keywords import ReservedKeywordsRule
+from metricflow_semantic_interfaces.validations.role_keys import SemanticModelRoleKeyRule
 from metricflow_semantic_interfaces.validations.saved_query import SavedQueryRule
 from metricflow_semantic_interfaces.validations.semantic_models import (
     SemanticModelDefaultsRule,
@@ -87,6 +88,7 @@ class SemanticManifestValidator(Generic[SemanticManifestT]):
         NaturalEntityConfigurationRule[SemanticManifestT](),
         EntityIdentityNamespaceRule[SemanticManifestT](),
         EntityRoleDeprecationRule[SemanticManifestT](),
+        SemanticModelRoleKeyRule[SemanticManifestT](),
         MeasureConstraintAliasesRule[SemanticManifestT](),
         MetricMeasuresRule[SemanticManifestT](),
         CumulativeMetricRule[SemanticManifestT](),

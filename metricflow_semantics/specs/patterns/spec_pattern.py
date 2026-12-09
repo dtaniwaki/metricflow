@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Iterable, Sequence
+from typing import TYPE_CHECKING, Iterable, Optional, Sequence
 
 from metricflow_semantics.model.semantics.element_filter import GroupByItemSetFilter
 
@@ -23,6 +23,15 @@ class SpecPattern(ABC):
     def matches_any(self, candidate_specs: Iterable[InstanceSpec]) -> bool:
         """Returns true if this spec matches any of the given specs."""
         return len(self.match(candidate_specs)) > 0
+
+    @property
+    def role(self) -> Optional[str]:
+        """The role that matching specs must have. None means that only specs without a role match."""
+        return None
+
+    def without_role(self) -> SpecPattern:
+        """Return a pattern that is identical except that it carries no role."""
+        return self
 
     @property
     def element_pre_filter(self) -> GroupByItemSetFilter:

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import logging
+from functools import cached_property
 
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.toolkit.dataclass_helpers import fast_frozen_dataclass
+from metricflow_semantics.toolkit.mf_graph.comparable import ComparisonKey
 from metricflow_semantics.toolkit.mf_graph.graph_labeling import MetricFlowGraphLabel
 from metricflow_semantics.toolkit.singleton import Singleton
+from typing_extensions import override
 
 logger = logging.getLogger(__name__)
 
@@ -63,3 +67,19 @@ class DenyVisibleAttributesLabel(MetricFlowGraphLabel, Singleton):
     @classmethod
     def get_instance(cls) -> DenyVisibleAttributesLabel:  # noqa: D102
         return cls._get_instance()
+
+
+@fast_frozen_dataclass(order=False)
+class RoleClassLabel(MetricFlowGraphLabel, Singleton):
+    """Label for edges that are only valid for the role values in one equivalence class."""
+
+    role_class: RoleEquivalenceClass
+
+    @classmethod
+    def get_instance(cls, role_class: RoleEquivalenceClass) -> RoleClassLabel:  # noqa: D102
+        return cls._get_instance(role_class=role_class)
+
+    @cached_property
+    @override
+    def comparison_key(self) -> ComparisonKey:
+        return self.role_class.sort_key

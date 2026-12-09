@@ -7,6 +7,7 @@ from typing import Optional, Tuple
 from metricflow_semantic_interfaces.enum_extension import assert_values_exhausted
 from metricflow_semantic_interfaces.errors import InvalidQuerySyntax
 from metricflow_semantic_interfaces.naming.dundered import StructuredDunderedName
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.type_enums.date_part import DatePart
 
 
@@ -41,6 +42,7 @@ class ObjectBuilderItemDescription:
     time_granularity_name: Optional[str]
     date_part_name: Optional[str]
     descending: Optional[bool]
+    role: Optional[str] = None
 
     def __post_init__(self) -> None:  # noqa: D105
         item_type = self.item_type
@@ -55,6 +57,14 @@ class ObjectBuilderItemDescription:
             pass
         else:
             assert_values_exhausted(item_type)
+
+        if self.role is not None:
+            if item_type is QueryItemType.ENTITY or item_type is QueryItemType.METRIC:
+                raise InvalidQuerySyntax(
+                    f"`role` is not supported for {item_type.value}(...). It can only be used with Dimension(...) and "
+                    f"TimeDimension(...)."
+                )
+            check_role_value(self.role)
 
         # Check that metrics do not have an entity prefix or entity path.
         if item_type is QueryItemType.METRIC:
@@ -93,6 +103,7 @@ class ObjectBuilderItemDescription:
         time_granularity_name: Optional[str] = None,
         date_part_name: Optional[str] = None,
         descending: Optional[bool] = None,
+        role: Optional[str] = None,
     ) -> ObjectBuilderItemDescription:
         """Create one with the same fields as self except the ones provided."""
         return ObjectBuilderItemDescription(
@@ -103,6 +114,7 @@ class ObjectBuilderItemDescription:
             date_part_name=date_part_name or self.date_part_name,
             group_by_for_metric_item=self.group_by_for_metric_item,
             descending=descending or self.descending,
+            role=role or self.role,
         )
 
     def with_descending_unset(self) -> ObjectBuilderItemDescription:
@@ -115,6 +127,7 @@ class ObjectBuilderItemDescription:
             date_part_name=self.date_part_name,
             group_by_for_metric_item=self.group_by_for_metric_item,
             descending=None,
+            role=self.role,
         )
 
 

@@ -10,6 +10,7 @@ from metricflow_semantic_interfaces.protocols.meta import SemanticLayerElementCo
 from metricflow_semantic_interfaces.protocols.metadata import Metadata
 from metricflow_semantic_interfaces.protocols.metric import Metric
 from metricflow_semantic_interfaces.protocols.node_relation import NodeRelation
+from metricflow_semantic_interfaces.protocols.role_key import RoleKey
 from metricflow_semantic_interfaces.references import (
     EntityReference,
     LinkableElementReference,
@@ -77,6 +78,12 @@ class SemanticModel(Protocol):
     @property
     @abstractmethod
     def dimensions(self) -> Sequence[Dimension]:  # noqa: D102
+        pass
+
+    @property
+    @abstractmethod
+    def role_key(self) -> Optional[RoleKey]:
+        """The key that selects one role of this semantic model, if the semantic model declares roles."""
         pass
 
     @property

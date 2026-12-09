@@ -20,6 +20,7 @@ class DimensionCallParameterSet:
     entity_path: Tuple[EntityReference, ...]
     dimension_reference: DimensionReference
     descending: Optional[bool] = None
+    role: Optional[str] = None
     # TODO: MFS Jinja allows grain and date part in Dimension(...). Should we allow them here, too, for consistency?
 
 
@@ -32,6 +33,7 @@ class TimeDimensionCallParameterSet:
     time_granularity_name: Optional[str] = None
     date_part: Optional[DatePart] = None
     descending: Optional[bool] = None
+    role: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -62,5 +64,16 @@ class JinjaCallParameterSets:
     metric_call_parameter_sets: Tuple[MetricCallParameterSet, ...] = ()
 
 
-class ParseJinjaObjectException(Exception):  # noqa: D101
-    pass
+class ParseJinjaObjectException(Exception):
+    """Raised when an object-builder call can't be parsed."""
+
+    def __init__(self, message: str, reason: Optional[str] = None) -> None:
+        """Initializer.
+
+        Args:
+            message: Describes where the error happened.
+            reason: Why the input is invalid, in terms that the author of the input can act on. None if the input
+                is invalid for a reason that is not user-facing.
+        """
+        super().__init__(message)
+        self.reason = reason

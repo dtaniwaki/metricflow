@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Iterable, Optional, Tuple
 
 from metricflow_semantics.specs.instance_spec import LinkableInstanceSpec
 from metricflow_semantics.specs.linkable_spec_set import LinkableSpecSet
@@ -15,6 +15,7 @@ from metricflow_semantics.toolkit.mf_type_aliases import AnyLengthTuple
 
 from metricflow.dataflow.builder.source_node_recipe import SourceNodeRecipe
 from metricflow.dataflow.dataflow_plan import DataflowPlanNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.optimizer.dataflow_optimizer_factory import DataflowPlanOptimization
 from metricflow.plan_conversion.node_processor import PredicatePushdownState
 
@@ -65,8 +66,12 @@ class DataflowPlanBuilderCache:
     """Cache for internal methods in `DataflowPlanBuilder`."""
 
     def __init__(  # noqa: D107
-        self, find_source_node_recipe_cache_size: int = 1000, build_any_metric_output_node_cache_size: int = 1000
+        self,
+        find_source_node_recipe_cache_size: int = 1000,
+        build_any_metric_output_node_cache_size: int = 1000,
+        role_bind_node_cache_size: int = 1000,
     ) -> None:
+        self._role_bind_node_cache = LruCache[Tuple[DataflowPlanNode, str], RoleBindNode](role_bind_node_cache_size)
         self._find_source_node_recipe_cache = LruCache[FindSourceNodeRecipeInput, FindSourceNodeRecipeResult](
             find_source_node_recipe_cache_size
         )
@@ -76,6 +81,7 @@ class DataflowPlanBuilderCache:
 
         assert find_source_node_recipe_cache_size > 0
         assert build_any_metric_output_node_cache_size > 0
+        assert role_bind_node_cache_size > 0
 
     def get_find_source_node_recipe_result(  # noqa: D102
         self, cache_key: FindSourceNodeRecipeInput
@@ -96,6 +102,19 @@ class DataflowPlanBuilderCache:
         self, cache_key: BuildAnyMetricOutputNodeInput, dataflow_plan_node: DataflowPlanNode
     ) -> None:
         self._build_any_metric_output_node_cache.set(cache_key, dataflow_plan_node)
+
+    def get_role_bind_node(self, source_node: DataflowPlanNode, role: str) -> Optional[RoleBindNode]:  # noqa: D102
+        return self._role_bind_node_cache.get((source_node, role))
+
+    def set_role_bind_node(  # noqa: D102
+        self, source_node: DataflowPlanNode, role: str, role_bind_node: RoleBindNode
+    ) -> None:
+        self._role_bind_node_cache.set((source_node, role), role_bind_node)
+
+    @property
+    def role_bind_node_count(self) -> int:
+        """The number of cached `RoleBindNode`s."""
+        return len(self._role_bind_node_cache)
 
 
 @fast_frozen_dataclass()

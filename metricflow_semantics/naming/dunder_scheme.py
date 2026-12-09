@@ -5,7 +5,7 @@ from typing import Optional, Sequence
 
 from metricflow_semantics.errors.error_classes import InvalidQuerySyntax
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
-from metricflow_semantics.naming.linkable_spec_name import StructuredLinkableSpecName
+from metricflow_semantics.naming.linkable_spec_name import ROLE_SEPARATOR, StructuredLinkableSpecName
 from metricflow_semantics.naming.naming_scheme import QueryItemLocation, QueryItemNamingScheme
 from metricflow_semantics.specs.instance_spec import InstanceSpec
 from metricflow_semantics.specs.patterns.entity_link_pattern import (
@@ -36,6 +36,10 @@ class DunderNamingScheme(QueryItemNamingScheme):
     @override
     def input_str(self, instance_spec: InstanceSpec) -> Optional[str]:
         spec_set = group_spec_by_type(instance_spec)
+
+        for linkable_spec in spec_set.linkable_specs:
+            if linkable_spec.role is not None:
+                return None
 
         for time_dimension_spec in spec_set.time_dimension_specs:
             # From existing comment in StructuredLinkableSpecName:
@@ -129,7 +133,10 @@ class _DunderNameTransform(InstanceSpecSetTransform[Sequence[str]]):
                     "This indicates internal misconfiguration."
                 )
                 items.append(time_dimension_spec.time_granularity.name)
-            names_to_return.append(DUNDER.join(items))
+            name = DUNDER.join(items)
+            if time_dimension_spec.role is not None:
+                name = f"{name}{ROLE_SEPARATOR}{time_dimension_spec.role}"
+            names_to_return.append(name)
 
         for other_group_by_item_specs in (
             spec_set.entity_specs + spec_set.dimension_specs + spec_set.group_by_metric_specs
@@ -137,6 +144,9 @@ class _DunderNameTransform(InstanceSpecSetTransform[Sequence[str]]):
             items = list(entity_link.element_name for entity_link in other_group_by_item_specs.entity_links) + [
                 other_group_by_item_specs.element_name
             ]
-            names_to_return.append(DUNDER.join(items))
+            name = DUNDER.join(items)
+            if other_group_by_item_specs.role is not None:
+                name = f"{name}{ROLE_SEPARATOR}{other_group_by_item_specs.role}"
+            names_to_return.append(name)
 
         return sorted(names_to_return)

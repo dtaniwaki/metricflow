@@ -119,15 +119,45 @@ def convert_to_datetime(datetime_str: Optional[str]) -> Optional[dt.datetime]:
         raise click.BadParameter("must be valid iso8601 timestamp")
 
 
-def parse_comma_separated_inputs(value: Optional[str]) -> Optional[List[str]]:  # noqa: D103
-    # If comma exist, explode this into a list and return
+def parse_comma_separated_inputs(value: Optional[str]) -> Optional[List[str]]:
+    """Splits on commas that are not inside parentheses, brackets, braces or quotes.
+
+    e.g. `Dimension('a__b', role='c'),listing__country` becomes two items.
+    """
     if value is None:
         return None
-    if "," in value:
-        return [i.strip() for i in value.split(",")]
 
-    # Return a list of the single value
-    return [value]
+    items: List[str] = []
+    current: List[str] = []
+    depth = 0
+    quote: Optional[str] = None
+    escaped = False
+    for char in value:
+        if quote is not None:
+            current.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ("'", '"'):
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(depth - 1, 0)
+        elif char == "," and depth == 0:
+            items.append("".join(current).strip())
+            current = []
+            continue
+        current.append(char)
+
+    if len(items) == 0:
+        return [value]
+    items.append("".join(current).strip())
+    return items
 
 
 def validate_limit(limit: Optional[str]) -> Optional[int]:

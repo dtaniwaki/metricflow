@@ -57,6 +57,8 @@ class MultiHopJoinCandidateLineage:
     join_second_node_by_entity: EntityReference
     # The name of the entity in the second node when it differs from `join_second_node_by_entity`.
     join_second_node_by_right_entity: Optional[EntityReference] = None
+    # The role that the second node is bound to, if any.
+    second_node_role: Optional[str] = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -417,6 +419,8 @@ class PreJoinNodeProcessor:
         """Processes where filter specs and evaluates their fitness for pushdown against the provided node set."""
         eligible_filter_specs_by_model: Dict[SemanticModelReference, Sequence[WhereFilterSpec]] = {}
         for spec in where_filter_specs:
+            if any(linkable_spec.role is not None for linkable_spec in spec.linkable_specs):
+                continue
             semantic_models = {
                 semantic_model_reference
                 for annotated_spec in spec.element_set.annotated_specs
@@ -521,6 +525,8 @@ class PreJoinNodeProcessor:
         logger.debug(LazyFormat(lambda: f"Creating nodes for {desired_linkable_spec}"))
 
         for first_node_that_could_be_joined in nodes:
+            if first_node_that_could_be_joined.role_binding is not None:
+                continue
             data_set_of_first_node_that_could_be_joined = self._node_data_set_resolver.get_output_data_set(
                 first_node_that_could_be_joined
             )
@@ -552,6 +558,11 @@ class PreJoinNodeProcessor:
                 if second_node_that_could_be_joined.node_id == first_node_that_could_be_joined.node_id:
                     continue
 
+                second_node_role_binding = second_node_that_could_be_joined.role_binding
+                second_node_role = second_node_role_binding.role if second_node_role_binding is not None else None
+                if second_node_role != desired_linkable_spec.role:
+                    continue
+
                 data_set_of_second_node_that_can_be_joined = self._node_data_set_resolver.get_output_data_set(
                     second_node_that_could_be_joined
                 )
@@ -581,6 +592,7 @@ class PreJoinNodeProcessor:
                         right_node_is_aggregated_to_entity=second_node_that_could_be_joined.aggregated_to_elements
                         == {right_entity_reference},
                         right_on_entity_reference=right_on_entity_reference,
+                        right_role=second_node_role,
                     ):
                         continue
 
@@ -616,7 +628,7 @@ class PreJoinNodeProcessor:
                                         right_join_on_entity=right_on_entity_reference,
                                         join_on_partition_dimensions=join_on_partition_dimensions,
                                         join_on_partition_time_dimensions=join_on_partition_time_dimensions,
-                                        join_type=join_type,
+                                        join_type=join_type if second_node_role is None else SqlJoinType.LEFT_OUTER,
                                     )
                                 ],
                             ),
@@ -625,6 +637,7 @@ class PreJoinNodeProcessor:
                                 second_node_to_join=second_node_that_could_be_joined,
                                 join_second_node_by_entity=desired_linkable_spec.entity_links[1],
                                 join_second_node_by_right_entity=right_on_entity_reference,
+                                second_node_role=second_node_role,
                             ),
                         )
                     )

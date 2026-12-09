@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
@@ -59,6 +59,7 @@ class TimeDimensionSpecComparisonKey:
             spec_field_values_for_comparison.append(self._source_spec.time_granularity)
 
         spec_field_values_for_comparison.append(self._source_spec.date_part)
+        spec_field_values_for_comparison.append(self._source_spec.role)
 
         self._spec_field_values_for_comparison = tuple(spec_field_values_for_comparison)
 
@@ -96,6 +97,7 @@ class TimeDimensionSpec(DimensionSpec):  # noqa: D101
 
     def __post_init__(self) -> None:
         """Ensure that exactly one time granularity or date part is set."""
+        super().__post_init__()
         assert_exactly_one_arg_set(time_granularity=self.time_granularity, date_part=self.date_part)
 
     @property
@@ -119,25 +121,11 @@ class TimeDimensionSpec(DimensionSpec):  # noqa: D101
     @property
     def without_first_entity_link(self) -> TimeDimensionSpec:  # noqa: D102
         assert len(self.entity_links) > 0, f"Spec does not have any entity links: {self}"
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links[1:],
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
-        )
+        return replace(self, entity_links=self.entity_links[1:], alias=None)
 
     @property
     def without_entity_links(self) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            entity_links=(),
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
-        )
+        return replace(self, entity_links=(), alias=None)
 
     @property
     def reference(self) -> TimeDimensionReference:  # noqa: D102
@@ -154,51 +142,29 @@ class TimeDimensionSpec(DimensionSpec):  # noqa: D101
             element_name=self.element_name,
             time_granularity_name=self.time_granularity_name,
             date_part=self.date_part,
+            role=self.role,
         ).dunder_name
 
     def accept(self, visitor: InstanceSpecVisitor[VisitorOutputT]) -> VisitorOutputT:  # noqa: D102
         return visitor.visit_time_dimension_spec(self)
 
     def with_grain(self, time_granularity: ExpandedTimeGranularity) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links,
-            time_granularity=time_granularity,
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
-        )
+        return replace(self, time_granularity=time_granularity, date_part=None, alias=None)
 
     def with_base_grain(self) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links,
+        return replace(
+            self,
             time_granularity=(
                 ExpandedTimeGranularity.from_time_granularity(self.base_granularity) if self.base_granularity else None
             ),
-            date_part=self.date_part,
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
+            alias=None,
         )
 
     def with_aggregation_state(self, aggregation_state: AggregationState) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links,
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            aggregation_state=aggregation_state,
-            window_functions=self.window_functions,
-        )
+        return replace(self, aggregation_state=aggregation_state, alias=None)
 
     def with_window_functions(self, window_functions: Tuple[SqlWindowFunction, ...]) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links,
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            aggregation_state=self.aggregation_state,
-            window_functions=window_functions,
-        )
+        return replace(self, window_functions=window_functions, alias=None)
 
     def comparison_key(self, exclude_fields: Sequence[TimeDimensionSpecField] = ()) -> TimeDimensionSpecComparisonKey:
         """See TimeDimensionComparisonKey."""
@@ -249,14 +215,7 @@ class TimeDimensionSpec(DimensionSpec):  # noqa: D101
         return self.element_name == METRIC_TIME_ELEMENT_NAME
 
     def with_entity_prefix(self, entity_prefix: EntityReference) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=(entity_prefix,) + self.entity_links,
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
-        )
+        return replace(self, entity_links=(entity_prefix,) + self.entity_links, alias=None)
 
     @staticmethod
     def with_base_grains(time_dimension_specs: Iterable[TimeDimensionSpec]) -> Tuple[TimeDimensionSpec, ...]:
@@ -273,12 +232,12 @@ class TimeDimensionSpec(DimensionSpec):  # noqa: D101
 
     @override
     def with_alias(self, alias: Optional[str]) -> TimeDimensionSpec:  # noqa: D102
-        return TimeDimensionSpec(
-            element_name=self.element_name,
-            entity_links=self.entity_links,
-            time_granularity=self.time_granularity,
-            date_part=self.date_part,
-            aggregation_state=self.aggregation_state,
-            window_functions=self.window_functions,
-            alias=alias,
-        )
+        return replace(self, alias=alias)
+
+    @override
+    def with_role(self, role: Optional[str]) -> TimeDimensionSpec:  # noqa: D102
+        return replace(self, role=role)
+
+    @override
+    def without_role(self) -> TimeDimensionSpec:  # noqa: D102
+        return self.with_role(None)

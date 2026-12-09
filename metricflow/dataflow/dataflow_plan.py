@@ -26,6 +26,16 @@ logger = logging.getLogger(__name__)
 NodeSelfT = TypeVar("NodeSelfT", bound="DataflowPlanNode")
 
 
+@dataclass(frozen=True)
+class RoleBinding:
+    """The role value that a node's output is bound to, and the dimension that selects it."""
+
+    # Name of the dimension in the bound node that holds the role value.
+    key_dimension_name: str
+    # The role value the node's output is restricted to.
+    role: str
+
+
 @functools.total_ordering
 @dataclass(frozen=True, eq=False)
 class DataflowPlanNode(DagNode["DataflowPlanNode"], Visitable, ABC):
@@ -38,6 +48,16 @@ class DataflowPlanNode(DagNode["DataflowPlanNode"], Visitable, ABC):
     @property
     def _input_semantic_model(self) -> Optional[SemanticModelReference]:
         """Return the semantic model serving as direct input for this node, if one exists."""
+        return None
+
+    @property
+    def input_semantic_model(self) -> Optional[SemanticModelReference]:
+        """Return the semantic model serving as direct input for this node, if one exists."""
+        return self._input_semantic_model
+
+    @property
+    def role_binding(self) -> Optional[RoleBinding]:
+        """The role that the output of this node is bound to, if any."""
         return None
 
     def as_plan(self) -> DataflowPlan:

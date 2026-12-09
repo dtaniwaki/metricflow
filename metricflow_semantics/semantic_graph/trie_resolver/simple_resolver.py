@@ -281,6 +281,7 @@ class SimpleTrieResolver(DunderNameTrieResolver):
                         if recipe.joined_model_ids
                         else self._virtual_semantic_model_ids,
                         entity_key_queries_for_group_by_metric=(),
+                        role_key=recipe.role_key,
                     ),
                 )
                 for recipe in recipes

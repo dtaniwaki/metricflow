@@ -1,0 +1,31 @@
+---
+semantic_model:
+  name: listing_views_source
+  description: listing_views_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: fct_role_listing_views
+
+  defaults:
+    agg_time_dimension: viewed_at
+
+  measures:
+    - name: views
+      expr: "1"
+      agg: sum
+      create_metric: true
+
+  dimensions:
+    - name: viewed_at
+      type: time
+      type_params:
+        time_granularity: day
+
+  entities:
+    - name: view
+      type: primary
+      expr: view_id
+    - name: listing
+      type: foreign
+      expr: listing_id

@@ -119,3 +119,63 @@ def test_metric_filter_success(  # noqa: D103
     assert len(results.warnings) == 0
     assert len(results.errors) == 0
     assert len(results.future_errors) == 0
+
+
+def test_group_by_and_order_by_with_role_in_saved_query(  # noqa: D103
+    simple_semantic_manifest__with_primary_transforms: PydanticSemanticManifest,
+) -> None:
+    manifest = copy.deepcopy(simple_semantic_manifest__with_primary_transforms)
+    manifest.saved_queries = [
+        PydanticSavedQuery(
+            name="Example Saved Query",
+            description="Example description.",
+            query_params=PydanticSavedQueryQueryParams(
+                metrics=["bookings"],
+                group_by=["Dimension('booking__is_instant', role='some_role')"],
+                order_by=["Dimension('booking__is_instant', role='some_role').descending(True)"],
+            ),
+        ),
+    ]
+
+    manifest_validator = SemanticManifestValidator[PydanticSemanticManifest]([SavedQueryRule()])
+    results = manifest_validator.validate_semantic_manifest(manifest)
+    assert len(results.errors) == 0
+
+
+def test_order_by_role_must_match_group_by_role(  # noqa: D103
+    simple_semantic_manifest__with_primary_transforms: PydanticSemanticManifest,
+) -> None:
+    manifest = copy.deepcopy(simple_semantic_manifest__with_primary_transforms)
+    manifest.saved_queries = [
+        PydanticSavedQuery(
+            name="Example Saved Query",
+            description="Example description.",
+            query_params=PydanticSavedQueryQueryParams(
+                metrics=["bookings"],
+                group_by=["Dimension('booking__is_instant', role='some_role')"],
+                order_by=["Dimension('booking__is_instant', role='other_role').descending(True)"],
+            ),
+        ),
+    ]
+
+    manifest_validator = SemanticManifestValidator[PydanticSemanticManifest]([SavedQueryRule()])
+    assert len(manifest_validator.validate_semantic_manifest(manifest).errors) == 1
+
+
+def test_invalid_role_in_saved_query_group_by(  # noqa: D103
+    simple_semantic_manifest__with_primary_transforms: PydanticSemanticManifest,
+) -> None:
+    manifest = copy.deepcopy(simple_semantic_manifest__with_primary_transforms)
+    manifest.saved_queries = [
+        PydanticSavedQuery(
+            name="Example Saved Query",
+            description="Example description.",
+            query_params=PydanticSavedQueryQueryParams(
+                metrics=["bookings"],
+                group_by=["Dimension('booking__is_instant', role='Bad Role')"],
+            ),
+        ),
+    ]
+
+    manifest_validator = SemanticManifestValidator[PydanticSemanticManifest]([SavedQueryRule()])
+    assert len(manifest_validator.validate_semantic_manifest(manifest).errors) >= 1

@@ -195,6 +195,43 @@ class LocalModelNode(SemanticGraphNode, Singleton):
 
 
 @fast_frozen_dataclass(order=False)
+class RoleJoinedModelNode(SemanticGraphNode, Singleton):
+    """The attributes of a semantic model that was joined using the entity type that a role provides.
+
+    Unlike `JoinedModelNode`, this node only has edges to the dimensions of the model, so no other semantic model can
+    be joined after it.
+    """
+
+    model_id: SemanticModelId
+
+    @classmethod
+    def get_instance(cls, model_id: SemanticModelId) -> RoleJoinedModelNode:  # noqa: D102
+        return cls._get_instance(model_id=model_id)
+
+    @cached_property
+    @override
+    def node_descriptor(self) -> MetricFlowGraphNodeDescriptor:
+        return MetricFlowGraphNodeDescriptor(
+            node_name=f"RoleJoinedModel({self.model_id})",
+            cluster_name=ClusterNameFactory.get_name_for_model(self.model_id),
+        )
+
+    @cached_property
+    @override
+    def comparison_key(self) -> ComparisonKey:
+        return self.model_id.comparison_key
+
+    @cached_property
+    @override
+    def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
+        return FrozenOrderedSet()
+
+    @override
+    def add_to_typed_collection(self, typed_collection: SemanticGraphNodeTypedCollection) -> None:
+        pass
+
+
+@fast_frozen_dataclass(order=False)
 class TimeDimensionNode(SemanticGraphNode, Singleton):
     """An entity representing a time dimension configured in a semantic model.
 

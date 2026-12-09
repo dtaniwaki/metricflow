@@ -39,7 +39,7 @@ class QueryInterfaceDimensionFactory(Protocol):
     """
 
     @abstractmethod
-    def create(self, name: str, entity_path: Sequence[str] = ()) -> QueryInterfaceDimension:
+    def create(self, name: str, entity_path: Sequence[str] = (), role: Optional[str] = None) -> QueryInterfaceDimension:
         """Create a QueryInterfaceDimension."""
         pass
 
@@ -64,6 +64,7 @@ class QueryInterfaceTimeDimensionFactory(Protocol):
         entity_path: Sequence[str] = (),
         descending: Optional[bool] = None,
         date_part_name: Optional[str] = None,
+        role: Optional[str] = None,
     ) -> QueryInterfaceTimeDimension:
         """Create a TimeDimension."""
         pass

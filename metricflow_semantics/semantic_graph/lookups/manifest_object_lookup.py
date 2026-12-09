@@ -7,6 +7,7 @@ from functools import cached_property
 from typing import Iterable, Mapping, Optional, Sequence
 
 from metricflow_semantics.errors.error_classes import MetricFlowInternalError
+from metricflow_semantics.model.semantics.role_lookup import RoleLookup
 from metricflow_semantics.model.semantics.simple_metric_input import SimpleMetricInput
 from metricflow_semantics.semantic_graph.lookups.model_object_lookup import (
     ModelObjectLookup,
@@ -57,6 +58,10 @@ class ManifestObjectLookup(AttributePrettyFormattable):
     @cached_property
     def semantic_models(self) -> Sequence[SemanticModel]:  # noqa: D102
         return self._semantic_manifest.semantic_models
+
+    @cached_property
+    def role_lookup(self) -> RoleLookup:  # noqa: D102
+        return RoleLookup(self._semantic_manifest.semantic_models)
 
     @cached_property
     def _semantic_model_and_simple_metrics_pairs(self) -> Sequence[Pair[SemanticModel, Sequence[Metric]]]:
