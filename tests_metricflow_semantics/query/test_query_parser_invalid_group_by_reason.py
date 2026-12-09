@@ -32,7 +32,9 @@ def test_group_by_string_error_without_a_reason_is_unchanged(  # noqa: D103
     query_parser = MetricFlowQueryParser(simple_semantic_manifest_lookup)
 
     with pytest.raises(InvalidQueryException) as exc_info:
-        query_parser.parse_and_validate_query(metric_names=("bookings",), group_by_names=("Dimension('listing__country'",))
+        query_parser.parse_and_validate_query(
+            metric_names=("bookings",), group_by_names=("Dimension('listing__country'",)
+        )
 
     assert "does not match any of the known formats." in str(exc_info.value)
     assert "does not match any of the known formats. " not in str(exc_info.value)

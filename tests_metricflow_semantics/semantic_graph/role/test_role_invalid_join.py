@@ -21,17 +21,17 @@ _BLOCKED_CLASS = RoleEquivalenceClass.for_declared_role("blocked")
 
 
 def _annotated_specs(
-    lookup: SemanticManifestLookup, role_class: RoleEquivalenceClass
+    lookup: SemanticManifestLookup, role_class: RoleEquivalenceClass, metric_name: str = "bookings"
 ) -> Mapping[str, AnnotatedSpec]:
     group_by_item_set = lookup.metric_lookup.get_common_group_by_items(
-        metric_references=(MetricReference("bookings"),),
+        metric_references=(MetricReference(metric_name),),
         set_filter=GroupByItemSetFilter.create(role_class=role_class),
     )
     return {annotated_spec.spec.dunder_name: annotated_spec for annotated_spec in group_by_item_set.annotated_specs}
 
 
-def _resolve(lookup: SemanticManifestLookup, input_str: str) -> GroupByItemResolution:
-    resolver, _ = _resolver(lookup, ["bookings"])
+def _resolve(lookup: SemanticManifestLookup, input_str: str, metric_name: str = "bookings") -> GroupByItemResolution:
+    resolver, _ = _resolver(lookup, [metric_name])
     return resolver.resolve_matching_item_for_querying(
         spec_pattern=ObjectBuilderNamingScheme().spec_pattern(input_str, semantic_manifest_lookup=lookup),
         suggestion_generator=QueryItemSuggestionGenerator(
@@ -63,9 +63,7 @@ def test_items_of_other_models_are_not_affected_by_the_role_class(  # noqa: D103
 def test_resolution_accepts_a_role_that_keeps_the_join_valid(  # noqa: D103
     sg_07_role_key_invalid_join_manifest_lookup: SemanticManifestLookup,
 ) -> None:
-    resolution = _resolve(
-        sg_07_role_key_invalid_join_manifest_lookup, "Dimension('listing__review_text', role='fine')"
-    )
+    resolution = _resolve(sg_07_role_key_invalid_join_manifest_lookup, "Dimension('listing__review_text', role='fine')")
 
     assert resolution.spec is not None
     assert not resolution.issue_set.has_errors
@@ -94,6 +92,34 @@ def test_resolution_refuses_a_time_dimension_when_the_role_makes_the_join_invali
     resolution = _resolve(
         sg_07_role_key_invalid_join_manifest_lookup,
         "TimeDimension('listing__reviewed_at', 'day', role='blocked')",
+    )
+
+    assert resolution.spec is None
+    issue = resolution.issue_set.issues[0]
+    assert isinstance(issue, InvalidRoleIssue)
+    assert issue.reason is InvalidRoleReason.JOIN_INVALID_IN_ROLE
+
+
+def test_role_class_that_makes_the_local_entity_invalid_does_not_get_the_items(  # noqa: D103
+    sg_07_role_key_invalid_join_manifest_lookup: SemanticManifestLookup,
+) -> None:
+    lookup = sg_07_role_key_invalid_join_manifest_lookup
+
+    undeclared_specs = _annotated_specs(lookup, UNDECLARED_ROLE_CLASS, "reviews_recorded")
+    blocked_specs = _annotated_specs(lookup, _BLOCKED_CLASS, "reviews_recorded")
+
+    assert "listing__review_text" in undeclared_specs
+    assert "listing__review_text" not in blocked_specs
+    assert "review__review_text" in blocked_specs
+
+
+def test_resolution_refuses_a_role_that_makes_the_local_entity_invalid(  # noqa: D103
+    sg_07_role_key_invalid_join_manifest_lookup: SemanticManifestLookup,
+) -> None:
+    resolution = _resolve(
+        sg_07_role_key_invalid_join_manifest_lookup,
+        "Dimension('listing__review_text', role='blocked')",
+        metric_name="reviews_recorded",
     )
 
     assert resolution.spec is None

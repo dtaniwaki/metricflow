@@ -214,10 +214,13 @@ class AttributeRecipeWriterWeightFunction(
         role_class = self._role_class
         if role_class is None or self._include_role_invalid_joins or next_recipe.role_key is None:
             return False
-        for edge in reversed(path_to_node.edges):
+        path_edges = path_to_node.edges
+        for edge in reversed(path_edges):
             if edge.recipe_step_to_append.add_model_join is not None:
                 return role_class in edge.role_classes_with_invalid_join
-        return False
+        # Without a join, the path starts at the local model and the first edge is the entity that is used to
+        # access the model's own dimensions.
+        return len(path_edges) > 0 and role_class in path_edges[0].role_classes_with_invalid_join
 
     def _filter_denies_edge(
         self,

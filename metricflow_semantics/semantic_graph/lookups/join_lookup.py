@@ -184,6 +184,31 @@ class SemanticModelJoinLookup:
                         )
         return right_model_id_to_descriptors
 
+    def get_role_invalid_local_entities(
+        self, model_id: SemanticModelId
+    ) -> Mapping[str, FrozenOrderedSet[RoleEquivalenceClass]]:
+        """Return the role classes in which an entity does not let a model's own dimensions be queried.
+
+        These are the entities that can be on the right side of a join as declared, but not in the role class.
+        """
+        role_lookup = self._role_lookup
+        model_name = model_id.model_name
+        result: dict[str, FrozenOrderedSet[RoleEquivalenceClass]] = {}
+        if not role_lookup.has_role_key(model_name):
+            return result
+        for entity in self._model_id_to_lookup[model_id].semantic_model.entities:
+            if entity.type not in self.valid_join_to_entity_types:
+                continue
+            invalid_role_classes = FrozenOrderedSet(
+                role_class
+                for role_class in role_lookup.equivalence_classes
+                if role_lookup.entity_type_in_class(model_name, entity.name, role_class)
+                not in self.valid_join_to_entity_types
+            )
+            if len(invalid_role_classes) > 0:
+                result[entity.name] = invalid_role_classes
+        return result
+
     def get_role_only_local_entities(self, model_id: SemanticModelId) -> Mapping[RoleEquivalenceClass, OrderedSet[str]]:
         """Return the entities that let a model's own dimensions be queried, but only inside a role.
 

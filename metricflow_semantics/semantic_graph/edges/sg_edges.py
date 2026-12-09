@@ -140,23 +140,33 @@ class EntityRelationshipEdge(SemanticGraphEdge):
     """Represents a relationship between entity nodes."""
 
     _recipe_update: AttributeRecipeStep
+    # The role classes in which the queried model's own entity type does not allow its dimensions to be accessed
+    # through the entity, although the declared type does.
+    invalid_role_classes: FrozenOrderedSet[RoleEquivalenceClass]
 
     @staticmethod
     def create(  # noqa: D102
         tail_node: SemanticGraphNode,
         head_node: SemanticGraphNode,
         recipe_update: AttributeRecipeStep = _EMPTY_RECIPE_STEP,
+        invalid_role_classes: Iterable[RoleEquivalenceClass] = (),
     ) -> EntityRelationshipEdge:
         return EntityRelationshipEdge(
             tail_node=tail_node,
             head_node=head_node,
             _recipe_update=recipe_update,
+            invalid_role_classes=FrozenOrderedSet(sorted(invalid_role_classes, key=lambda x: x.sort_key)),
         )
 
     @cached_property
     @override
     def comparison_key(self) -> ComparisonKey:
-        return (self.tail_node, self.head_node, self._recipe_update)
+        return (
+            self.tail_node,
+            self.head_node,
+            self._recipe_update,
+            tuple(role_class.sort_key for role_class in self.invalid_role_classes),
+        )
 
     @cached_property
     @override
@@ -165,12 +175,18 @@ class EntityRelationshipEdge(SemanticGraphEdge):
             tail_node=self.head_node,
             head_node=self.tail_node,
             recipe_update=self._recipe_update,
+            invalid_role_classes=self.invalid_role_classes,
         )
 
     @cached_property
     @override
     def recipe_step_to_append(self) -> AttributeRecipeStep:
         return self._recipe_update
+
+    @cached_property
+    @override
+    def role_classes_with_invalid_join(self) -> FrozenOrderedSet[RoleEquivalenceClass]:
+        return self.invalid_role_classes
 
 
 @fast_frozen_dataclass(order=False)

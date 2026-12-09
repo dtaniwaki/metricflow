@@ -147,6 +147,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
         #
         #   LocalModel(listings_source) -> ConfiguredEntity(listing_source) -> JoinedModel(listings_source)
         valid_join_to_entity_types = self._join_lookup.valid_join_to_entity_types
+        entity_name_to_role_invalid_classes = self._join_lookup.get_role_invalid_local_entities(left_model_id)
         for entity in left_model.entities:
             if entity.type in valid_join_to_entity_types:
                 entity_node = ConfiguredEntityNode.get_instance(
@@ -164,6 +165,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
                     EntityRelationshipEdge.create(
                         tail_node=left_local_model_node,
                         head_node=entity_node,
+                        invalid_role_classes=entity_name_to_role_invalid_classes.get(entity.name, ()),
                     )
                 )
 
