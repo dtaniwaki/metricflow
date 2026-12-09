@@ -82,6 +82,13 @@ class RoleLookup:
         role_key = self._model_name_to_role_key.get(model_name)
         return role_key.dimension if role_key is not None else None
 
+    def role_key_for_dimension(self, model_name: str, dimension_name: str) -> Optional[RoleKey]:
+        """Return the role key of the model if the dimension is the one that selects the role."""
+        role_key = self._model_name_to_role_key.get(model_name)
+        if role_key is None or role_key.dimension != dimension_name:
+            return None
+        return role_key
+
     def declared_entity_type(self, model_name: str, entity_name: str) -> EntityType:
         """Return the type of the entity when no role is bound to the semantic model."""
         return self._model_name_to_entity_name_to_declared_type[model_name][entity_name]

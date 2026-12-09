@@ -23,6 +23,7 @@ class InvalidRoleReason(Enum):
     ENTITY = "entity"
     GROUP_BY_METRIC = "group_by_metric"
     JOIN_INVALID_IN_ROLE = "join_invalid_in_role"
+    VALUE_NOT_DECLARED = "value_not_declared"
 
     @property
     def description(self) -> str:  # noqa: D102
@@ -41,6 +42,10 @@ class InvalidRoleReason(Enum):
             return (
                 "The role changes the type of an entity that the semantic model of the item is joined with, which"
                 " makes the join invalid."
+            )
+        elif self is InvalidRoleReason.VALUE_NOT_DECLARED:
+            return (
+                "The role key of the semantic model of the item declares its values, and the role is not one of them."
             )
         else:
             raise RuntimeError(f"Unhandled reason: {self}")
@@ -74,8 +79,13 @@ class InvalidRoleIssue(MetricFlowQueryResolutionIssue):
     def ui_description(self, associated_input: MetricFlowQueryResolverInput) -> str:
         lines = [f"The role {repr(self.role)} can't be used with the given input. {self.reason.description}"]
         if len(self.suggestions) > 0:
+            suggestions_header = (
+                "Declared values:"
+                if self.reason is InvalidRoleReason.VALUE_NOT_DECLARED
+                else "Items that accept a role:"
+            )
             lines.append(
-                "\nItems that accept a role:\n"
+                f"\n{suggestions_header}\n"
                 f"{mf_indent(mf_pformat(list(self.suggestions), format_option=PrettyFormatDictOption(max_line_length=80)))}"
             )
         return "\n".join(lines)

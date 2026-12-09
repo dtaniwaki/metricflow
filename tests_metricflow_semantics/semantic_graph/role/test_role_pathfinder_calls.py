@@ -51,18 +51,22 @@ def _count_pathfinder_calls_for_roles(
     )
     counter.call_count = 0
     for role in roles:
-        for input_str in (
-            f"Dimension('listing__score_value', role='{role}')",
-            f"TimeDimension('listing__scored_at', 'month', role='{role}')",
-            f"Dimension('owner__owner_rating', entity_path=['listing'], role='{role}')",
+        for input_str, role_key_is_dynamic in (
+            (f"Dimension('listing__score_value', role='{role}')", False),
+            (f"TimeDimension('listing__scored_at', 'month', role='{role}')", False),
+            (f"Dimension('owner__owner_rating', entity_path=['listing'], role='{role}')", True),
         ):
             resolution = resolver.resolve_matching_item_for_querying(
                 spec_pattern=ObjectBuilderNamingScheme().spec_pattern(input_str, semantic_manifest_lookup=lookup),
                 suggestion_generator=None,
             )
-            if role != "special":
+            if role == "special":
+                continue
+            if role_key_is_dynamic:
                 assert resolution.spec is not None
                 assert resolution.spec.role == role
+            else:
+                assert resolution.spec is None
     return counter.call_count
 
 
