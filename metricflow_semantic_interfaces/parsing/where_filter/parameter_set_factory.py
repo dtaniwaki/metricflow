@@ -13,6 +13,7 @@ from metricflow_semantic_interfaces.call_parameter_sets import (
 from metricflow_semantic_interfaces.descendant_of_value import DescendantOfValue
 from metricflow_semantic_interfaces.naming.dundered import StructuredDunderedName
 from metricflow_semantic_interfaces.naming.keywords import is_metric_time_name
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.references import (
     DimensionReference,
     EntityReference,
@@ -49,6 +50,10 @@ class ParameterSetFactory:
     """
 
     @staticmethod
+    def _syntax_error(message: str) -> ParseJinjaObjectException:
+        return ParseJinjaObjectException(message, reason=message)
+
+    @staticmethod
     def _exception_message_for_incorrect_format(element_name: str) -> str:
         return (
             f"Name is in an incorrect format: {repr(element_name)}. It should be of the form: "
@@ -63,6 +68,7 @@ class ParameterSetFactory:
         entity_path: Sequence[str] = (),
         date_part_name: Optional[str] = None,
         descending: Optional[bool] = None,
+        role: Optional[str] = None,
     ) -> TimeDimensionCallParameterSet:
         """Gets called by Jinja when rendering {{ TimeDimension(...) }}.
 
@@ -79,11 +85,13 @@ class ParameterSetFactory:
         for parsing where filters. When we solve the problems with our current where filter spec this will
         persist as a backwards compatibility model, but nothing more.
         """
+        if role is not None:
+            check_role_value(role)
         group_by_item_name = StructuredDunderedName.parse_name(
             name=time_dimension_name, custom_granularity_names=custom_granularity_names
         )
         if len(group_by_item_name.entity_links) != 1 and not is_metric_time_name(group_by_item_name.element_name):
-            raise ParseJinjaObjectException(
+            raise ParameterSetFactory._syntax_error(
                 ParameterSetFactory._exception_message_for_incorrect_format(time_dimension_name)
             )
         grain_parsed_from_name = group_by_item_name.time_granularity
@@ -94,7 +102,7 @@ class ParameterSetFactory:
         )
 
         if inputs_are_mismatched:
-            raise ParseJinjaObjectException(
+            raise ParameterSetFactory._syntax_error(
                 f"Received different grains in `time_dimension_name` parameter ('{time_dimension_name}') "
                 f"and `time_granularity_name` parameter ('{time_granularity_name}'). Remove the grain suffix "
                 f"(`{grain_parsed_from_name}`) from the time dimension name and use the `time_granularity_name` "
@@ -111,6 +119,7 @@ class ParameterSetFactory:
             time_granularity_name=time_granularity_name.lower() if time_granularity_name else None,
             date_part=DatePart(date_part_name.lower()) if date_part_name else None,
             descending=descending,
+            role=role,
         )
 
     @staticmethod
@@ -119,12 +128,17 @@ class ParameterSetFactory:
         entity_path: Sequence[str] = (),
         descending: Optional[bool] = None,
         descendant_of_value: Optional[DescendantOfValue] = None,
+        role: Optional[str] = None,
     ) -> DimensionCallParameterSet:
         """Gets called by Jinja when rendering {{ Dimension(...) }}."""
+        if role is not None:
+            check_role_value(role)
         group_by_item_name = StructuredDunderedName.parse_name(name=dimension_name, custom_granularity_names=())
 
         if len(group_by_item_name.entity_links) != 1 and not is_metric_time_name(group_by_item_name.element_name):
-            raise ParseJinjaObjectException(ParameterSetFactory._exception_message_for_incorrect_format(dimension_name))
+            raise ParameterSetFactory._syntax_error(
+                ParameterSetFactory._exception_message_for_incorrect_format(dimension_name)
+            )
 
         return DimensionCallParameterSet(
             dimension_reference=DimensionReference(element_name=group_by_item_name.element_name),
@@ -133,6 +147,7 @@ class ParameterSetFactory:
             ),
             descending=descending,
             descendant_of_value=descendant_of_value,
+            role=role,
         )
 
     @staticmethod
@@ -142,7 +157,7 @@ class ParameterSetFactory:
         """Gets called by Jinja when rendering {{ Entity(...) }}."""
         structured_dundered_name = StructuredDunderedName.parse_name(name=entity_name, custom_granularity_names=())
         if structured_dundered_name.time_granularity is not None:
-            raise ParseJinjaObjectException(
+            raise ParameterSetFactory._syntax_error(
                 f"Name is in an incorrect format: {repr(entity_name)}. " f"It should not contain a time grain suffix."
             )
 
@@ -166,7 +181,7 @@ class ParameterSetFactory:
         """Gets called by Jinja when rendering {{ Metric(...) }}."""
         # Metric(...) syntax is required in saved_query.order_by to apply descending. Don't require group by there.
         if query_item_location is not QueryItemLocation.ORDER_BY and not group_by:
-            raise ParseJinjaObjectException(
+            raise ParameterSetFactory._syntax_error(
                 "`group_by` parameter is required for Metric in where filter. This is needed to determine 1) the "
                 "granularity to aggregate the metric to and 2) how to join the metric to the rest of the query."
             )

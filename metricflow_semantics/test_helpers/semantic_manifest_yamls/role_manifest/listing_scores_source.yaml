@@ -1,0 +1,39 @@
+---
+semantic_model:
+  name: listing_scores_source
+  description: listing_scores_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: fct_role_listing_scores
+
+  dimensions:
+    - name: score_kind
+      type: categorical
+    - name: grade
+      type: categorical
+    - name: scored_at
+      type: time
+      type_params:
+        time_granularity: day
+
+  entities:
+    - name: score
+      type: primary
+      expr: score_id
+    - name: subject
+      entity: user
+      type: foreign
+      expr: subject_user_id
+    - name: listing
+      type: foreign
+      expr: listing_id
+
+  role_key:
+    dimension: score_kind
+    values: [cleanliness, location, ambience, noise]
+    entities:
+      - entity: subject
+        type: unique
+      - entity: listing
+        type: unique

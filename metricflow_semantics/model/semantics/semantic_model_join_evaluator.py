@@ -50,10 +50,12 @@ class SemanticModelJoinEvaluator:
         right_semantic_model_reference: SemanticModelReference,
         on_entity_reference: EntityReference,
         right_on_entity_reference: Optional[EntityReference] = None,
+        right_role: Optional[str] = None,
     ) -> Optional[EntityJoinType]:
         """Get valid join type used to join semantic models on given entity, if exists.
 
         `right_on_entity_reference` is the entity in the right model when its name differs from the one on the left.
+        `right_role` is the role value that the right model is restricted to, which can change its entity types.
         """
         left_entity = self._semantic_model_lookup.get_entity_in_semantic_model(
             SemanticModelElementReference.create_from_references(left_semantic_model_reference, on_entity_reference)
@@ -81,7 +83,13 @@ class SemanticModelJoinEvaluator:
                 has_validity_dimensions=left_semantic_model.has_validity_dimensions,
             ),
             right=EntityJoinEndpoint(
-                entity_type=right_entity.type,
+                entity_type=(
+                    right_entity.type
+                    if right_role is None
+                    else self._semantic_model_lookup.role_lookup.entity_type_in_role(
+                        right_semantic_model.name, right_entity.name, right_role
+                    )
+                ),
                 has_validity_dimensions=right_semantic_model.has_validity_dimensions,
             ),
         )
@@ -92,6 +100,7 @@ class SemanticModelJoinEvaluator:
         right_semantic_model_reference: SemanticModelReference,
         on_entity_reference: EntityReference,
         right_on_entity_reference: Optional[EntityReference] = None,
+        right_role: Optional[str] = None,
     ) -> bool:
         """Return true if we should allow a join with the given parameters to resolve a query."""
         return (
@@ -100,6 +109,7 @@ class SemanticModelJoinEvaluator:
                 right_semantic_model_reference=right_semantic_model_reference,
                 on_entity_reference=on_entity_reference,
                 right_on_entity_reference=right_on_entity_reference,
+                right_role=right_role,
             )
             is not None
         )

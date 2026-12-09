@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 from metricflow_semantics.errors.custom_grain_not_supported import error_if_not_standard_grain
 from metricflow_semantics.specs.time_window import TimeWindow
@@ -45,6 +45,8 @@ class ColumnEqualityDescription:
     left_column_alias: str
     right_column_alias: str
     treat_nulls_as_equal: bool = False
+    # Aliases of other tables whose column with the same name as `left_column_alias` is coalesced with the left column.
+    left_coalesce_table_aliases: Tuple[str, ...] = ()
 
 
 class SqlPlanJoinBuilder:
@@ -82,11 +84,9 @@ class SqlPlanJoinBuilder:
 
         and_conditions: List[SqlExpressionNode] = []
         for column_equality_description in column_equality_descriptions:
-            left_column = SqlColumnReferenceExpression.create(
-                SqlColumnReference(
-                    table_alias=left_source_alias,
-                    column_name=column_equality_description.left_column_alias,
-                )
+            left_column = make_coalesced_expr(
+                (left_source_alias,) + column_equality_description.left_coalesce_table_aliases,
+                column_equality_description.left_column_alias,
             )
             right_column = SqlColumnReferenceExpression.create(
                 SqlColumnReference(
@@ -134,8 +134,13 @@ class SqlPlanJoinBuilder:
         left_data_set: AnnotatedSqlDataSet,
         right_data_set: AnnotatedSqlDataSet,
         join_description: JoinDescription,
+        earlier_right_aliases_by_entity_column: Optional[Mapping[str, Sequence[str]]] = None,
     ) -> SqlJoinDescription:
         """Make a join description to link two base output DataSets by matching entities.
+
+        For a FULL OUTER JOIN, `earlier_right_aliases_by_entity_column` maps an entity column name to the aliases of the
+        previously joined data sets that have it. The left key is coalesced with those columns so that rows that exist
+        only in an earlier joined data set can still be matched.
 
         In addition to the entity equality condition, this will ensure datasets are joined on all partition
         columns and account for validity windows, if those are defined in one of the datasets.
@@ -167,10 +172,16 @@ class SqlPlanJoinBuilder:
             # We have the columns that we need to "join on" in the query, so add it to the list of join descriptions to
             # use later.
             for idx in range(len(left_data_set_entity_cols)):
+                left_coalesce_table_aliases: Tuple[str, ...] = ()
+                if earlier_right_aliases_by_entity_column and join_description.join_type is SqlJoinType.FULL_OUTER:
+                    left_coalesce_table_aliases = tuple(
+                        earlier_right_aliases_by_entity_column.get(left_data_set_entity_cols[idx], ())
+                    )
                 column_equality_descriptions.append(
                     ColumnEqualityDescription(
                         left_column_alias=left_data_set_entity_cols[idx],
                         right_column_alias=right_data_set_entity_cols[idx],
+                        left_coalesce_table_aliases=left_coalesce_table_aliases,
                     )
                 )
 

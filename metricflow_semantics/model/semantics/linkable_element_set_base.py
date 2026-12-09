@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import logging
 import typing
@@ -117,6 +118,20 @@ class AnnotatedSpec(SerializableDataclass):
     # path from the simple-metric input to the dimension is different.
     origin_semantic_model_names: Tuple[str, ...]
     derived_from_semantic_model_names: Tuple[str, ...]
+    # The role value bound to this item. None if the item has no role.
+    role: Optional[str] = None
+    # The key dimension that defines the roles of this item. Set when the item accepts a role.
+    role_key: Optional[str] = None
+
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.role is not None and self.role_key is None:
+            raise ValueError(
+                LazyFormat(
+                    "A role can only be bound to an item that has a role key.",
+                    element_name=self.element_name,
+                    role=self.role,
+                )
+            )
 
     @staticmethod
     def create(  # noqa: D102
@@ -129,6 +144,8 @@ class AnnotatedSpec(SerializableDataclass):
         metric_subquery_entity_links: Optional[Sequence[EntityReference]],
         time_grain: Optional[ExpandedTimeGranularity],
         date_part: Optional[DatePart],
+        role: Optional[str] = None,
+        role_key: Optional[str] = None,
     ) -> AnnotatedSpec:
         entity_link_names = tuple(entity_reference.element_name for entity_reference in entity_links)
         element_properties = tuple(FrozenOrderedSet(properties))
@@ -152,6 +169,8 @@ class AnnotatedSpec(SerializableDataclass):
             metric_subquery_entity_link_names=metric_subquery_entity_link_names,
             origin_semantic_model_names=origin_model_names,
             derived_from_semantic_model_names=derived_from_semantic_model_names,
+            role=role,
+            role_key=role_key,
         )
 
     @staticmethod
@@ -193,6 +212,7 @@ class AnnotatedSpec(SerializableDataclass):
                     metric_subquery_entity_links=None,
                     time_grain=descriptor.time_grain,
                     date_part=descriptor.date_part,
+                    role_key=descriptor.role_key,
                 )
             )
         elif element_type is LinkableElementType.METRIC:
@@ -251,11 +271,13 @@ class AnnotatedSpec(SerializableDataclass):
                 entity_links=entity_links,
                 time_granularity=self.time_grain,
                 date_part=self.date_part,
+                role=self.role,
             )
         elif element_type is LinkableElementType.DIMENSION:
             return DimensionSpec(
                 element_name=element_name,
                 entity_links=entity_links,
+                role=self.role,
             )
         elif element_type is LinkableElementType.ENTITY:
             return EntitySpec(
@@ -268,9 +290,14 @@ class AnnotatedSpec(SerializableDataclass):
                 entity_links=entity_links,
                 time_granularity=self.time_grain,
                 date_part=self.date_part,
+                role=self.role,
             )
         else:
             assert_values_exhausted(element_type)
+
+    def with_role(self, role: Optional[str]) -> AnnotatedSpec:
+        """Return a copy of this item with the given role bound to it."""
+        return dataclasses.replace(self, role=role)
 
     @cached_property
     def property_set(self) -> FrozenOrderedSet[GroupByItemProperty]:  # noqa: D102
@@ -293,6 +320,8 @@ class AnnotatedSpec(SerializableDataclass):
             or self.time_grain != other.time_grain
             or self.date_part != other.date_part
             or self.metric_subquery_entity_link_names != other.metric_subquery_entity_link_names
+            or self.role != other.role
+            or self.role_key != other.role_key
         ):
             raise RuntimeError(
                 LazyFormat(
@@ -310,6 +339,8 @@ class AnnotatedSpec(SerializableDataclass):
             time_grain=self.time_grain,
             date_part=self.date_part,
             metric_subquery_entity_link_names=self.metric_subquery_entity_link_names,
+            role=self.role,
+            role_key=self.role_key,
             element_properties=tuple(self.property_set.union(other.property_set)),
             origin_semantic_model_names=tuple(
                 FrozenOrderedSet(self.origin_semantic_model_names + other.origin_semantic_model_names)

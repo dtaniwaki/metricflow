@@ -115,6 +115,10 @@ class Dimension(SearchableElement):
     is_partition: bool = False
     expr: Optional[str] = None
     label: Optional[str] = None
+    # The dimension whose values select the role of the semantic model. Set when this accepts a role in a query.
+    role_key: Optional[str] = None
+    # True if this can only be queried when a role is bound to it.
+    requires_role: bool = False
 
     @classmethod
     def from_pydantic(
@@ -122,6 +126,8 @@ class Dimension(SearchableElement):
         pydantic_dimension: SemanticManifestDimension,
         entity_links: Tuple[EntityReference, ...],
         semantic_model_reference: SemanticModelReference,
+        role_key: Optional[str] = None,
+        requires_role: bool = False,
     ) -> Dimension:
         """Build from pydantic Dimension and entity_key."""
         qualified_name = DimensionSpec(element_name=pydantic_dimension.name, entity_links=entity_links).dunder_name
@@ -144,6 +150,8 @@ class Dimension(SearchableElement):
             label=pydantic_dimension.label,
             entity_links=entity_links,
             semantic_model_reference=semantic_model_reference,
+            role_key=role_key,
+            requires_role=requires_role,
         )
 
     @property

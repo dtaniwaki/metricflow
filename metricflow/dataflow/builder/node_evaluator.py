@@ -83,6 +83,8 @@ class JoinLinkableInstancesRecipe:
             raise RuntimeError("`join_on_entity` is required unless using CROSS JOIN.")
         if self.join_on_entity is None and self.right_join_on_entity is not None:
             raise RuntimeError("`right_join_on_entity` requires `join_on_entity`.")
+        if self.right_join_on_entity == self.join_on_entity:
+            object.__setattr__(self, "right_join_on_entity", None)
 
     @property
     def right_entity(self) -> Optional[EntityReference]:
@@ -244,6 +246,9 @@ class NodeEvaluatorForLinkableInstances:
                 continue
 
             entity_specs_in_right_node = data_set_in_right_node.instance_set.spec_set.entity_specs
+            right_role_binding = right_node.role_binding
+            right_role = right_role_binding.role if right_role_binding is not None else None
+            join_type_for_right_node = default_join_type
 
             # For each unlinked entity in the data set, create a candidate for joining.
             # For a data set to be useful for satisfying a linkable spec, it needs to have the entity
@@ -306,6 +311,7 @@ class NodeEvaluatorForLinkableInstances:
                             ].semantic_model_reference,
                             on_entity_reference=entity_instance_in_left_node.spec.reference,
                             right_on_entity_reference=entity_spec_in_right_node.reference,
+                            right_role=right_role,
                         )
                         or entity_spec_matches_aggregated_specs
                     ):
@@ -375,7 +381,7 @@ class NodeEvaluatorForLinkableInstances:
                                 join_on_partition_dimensions=join_on_partition_dimensions,
                                 join_on_partition_time_dimensions=join_on_partition_time_dimensions,
                                 validity_window=validity_window_join_description,
-                                join_type=default_join_type,
+                                join_type=join_type_for_right_node,
                             )
                         )
 

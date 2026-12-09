@@ -17,6 +17,7 @@ from typing_extensions import override
 from metricflow_semantic_interfaces.call_parameter_sets import (
     TimeDimensionCallParameterSet,
 )
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.protocols.protocol_hint import ProtocolHint
 from metricflow_semantic_interfaces.protocols.query_interface import (
     QueryInterfaceTimeDimensionFactory,
@@ -38,6 +39,7 @@ class WhereFilterTimeDimension(WhereFilterDimension):
             time_dimension_reference=TimeDimensionReference(self._element_name),
             time_granularity_name=self._time_granularity_name,
             date_part=self._date_part,
+            role=self._role,
         )
 
         resolved_spec_key = ResolvedSpecLookUpKey(
@@ -83,8 +85,11 @@ class WhereFilterTimeDimensionFactory(ProtocolHint[QueryInterfaceTimeDimensionFa
         entity_path: Sequence[str] = (),
         descending: Optional[bool] = None,
         date_part_name: Optional[str] = None,
+        role: Optional[str] = None,
     ) -> WhereFilterTimeDimension:
         """Create a WhereFilterTimeDimension."""
+        if role is not None:
+            check_role_value(role)
         if descending:
             raise InvalidQuerySyntax(
                 "Can't set descending in the where clause. Try setting descending in the order_by clause instead"
@@ -117,4 +122,5 @@ class WhereFilterTimeDimensionFactory(ProtocolHint[QueryInterfaceTimeDimensionFa
             ),
             time_granularity_name=time_granularity_name or structured_name.time_granularity_name,
             date_part=DatePart(date_part_name.lower()) if date_part_name else None,
+            role=role,
         )

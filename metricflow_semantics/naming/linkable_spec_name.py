@@ -12,6 +12,7 @@ from metricflow_semantic_interfaces.type_enums.date_part import DatePart
 from metricflow_semantic_interfaces.type_enums.time_granularity import TimeGranularity
 
 DUNDER = "__"
+ROLE_SEPARATOR = "___"
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ class StructuredLinkableSpecName:
         time_granularity_name: Optional[str] = None,
         date_part: Optional[DatePart] = None,
         metric_subquery_entity_link_names: Optional[AnyLengthTuple[str]] = None,
+        role: Optional[str] = None,
     ) -> None:
         """Set attributes, ensuring names are lowercased."""
         self.entity_link_names = tuple(entity_link_name.lower() for entity_link_name in entity_link_names)
@@ -39,6 +41,7 @@ class StructuredLinkableSpecName:
         self.time_granularity_name = time_granularity_name.lower() if time_granularity_name else None
         self.date_part = date_part
         self.metric_subquery_entity_link_names = metric_subquery_entity_link_names
+        self.role = role.lower() if role else None
 
     @staticmethod
     @typed_lru_cache
@@ -106,7 +109,10 @@ class StructuredLinkableSpecName:
             items.append(self.date_part_suffix(date_part=self.date_part))
         elif self.time_granularity_name:
             items.append(self.time_granularity_name)
-        return DUNDER.join(items)
+        name = DUNDER.join(items)
+        if self.role:
+            name = f"{name}{ROLE_SEPARATOR}{self.role}"
+        return name
 
     @property
     def entity_prefix(self) -> Optional[str]:

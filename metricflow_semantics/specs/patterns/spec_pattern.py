@@ -25,6 +25,15 @@ class SpecPattern(ABC):
         return len(self.match(candidate_specs)) > 0
 
     @property
+    def role(self) -> Optional[str]:
+        """The role that matching specs must have. None means that only specs without a role match."""
+        return None
+
+    def without_role(self) -> SpecPattern:
+        """Return a pattern that is identical except that it carries no role."""
+        return self
+
+    @property
     def element_pre_filter(self) -> GroupByItemSetFilter:
         """Returns a filter for a `LinkableElementSet` that can reduce the number of items to match.
 

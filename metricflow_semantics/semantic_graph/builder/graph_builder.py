@@ -12,6 +12,7 @@ from metricflow_semantics.semantic_graph.builder.entity_key_subgraph import (
     EntityKeySubgraphGenerator,
 )
 from metricflow_semantics.semantic_graph.builder.metric_subgraph import ComplexMetricSubgraphGenerator
+from metricflow_semantics.semantic_graph.builder.role_only_join_subgraph import RoleOnlyJoinSubgraphGenerator
 from metricflow_semantics.semantic_graph.builder.simple_metric_subgraph import (
     SimpleMetricSubgraphGenerator,
 )
@@ -40,6 +41,7 @@ class SemanticGraphBuilder:
         CategoricalDimensionSubgraphGenerator,
         EntityKeySubgraphGenerator,
         EntityJoinSubgraphGenerator,
+        RoleOnlyJoinSubgraphGenerator,
         SimpleMetricSubgraphGenerator,
         TimeDimensionSubgraphGenerator,
         TimeEntitySubgraphGenerator,

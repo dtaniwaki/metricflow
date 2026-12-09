@@ -1,0 +1,13 @@
+table_snapshot:
+  table_name: fct_role_listing_views
+  column_definitions:
+    - name: viewed_at
+      type: TIME
+    - name: view_id
+      type: STRING
+    - name: listing_id
+      type: STRING
+  rows:
+    - ["2020-01-01", "v1", "l1"]
+    - ["2020-01-02", "v2", "l1"]
+    - ["2020-01-03", "v3", "l2"]

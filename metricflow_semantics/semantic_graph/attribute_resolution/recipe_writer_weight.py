@@ -71,6 +71,8 @@ class AttributeRecipeWriterWeightFunction(
         self._time_dimension_label = TimeDimensionLabel.get_instance()
         self._time_cluster_label = TimeClusterLabel.get_instance()
         self._max_path_model_count = max_path_model_count
+        self._role_class = element_filter.role_class if element_filter is not None else None
+        self._include_role_invalid_joins = element_filter is not None and element_filter.include_role_invalid_joins
 
         self._verbose_debug_logs = False
 
@@ -88,6 +90,11 @@ class AttributeRecipeWriterWeightFunction(
         next_node_step = next_node.recipe_step_to_append
 
         element_filter = self._element_filter
+
+        # Joins that need the entity types of a role are only valid for the role values of one equivalence class.
+        required_role_class = next_edge.required_role_class
+        if required_role_class is not None and required_role_class != self._role_class:
+            return None
 
         # We do not allow repeated element names in the dundered name (e.g. `listing__listing`).
         if AttributeRecipeWriterWeightFunction.repeated_dunder_name_elements(
@@ -171,6 +178,9 @@ class AttributeRecipeWriterWeightFunction(
                 )
             return None
 
+        if self._join_invalid_in_role(path_to_node, next_recipe):
+            return None
+
         if self._source_time_grain_mismatch(next_recipe):
             if self._verbose_debug_logs:
                 logger.debug(
@@ -195,6 +205,22 @@ class AttributeRecipeWriterWeightFunction(
             return None
 
         return weight_added_by_taking_edge
+
+    def _join_invalid_in_role(self, path_to_node: AttributeRecipeWriterPath, next_recipe: AttributeRecipe) -> bool:
+        """Return true if the model that has the item can't be joined as it is declared while the role is bound.
+
+        The role is bound to the model that has the item, which is the model of the last join in the path.
+        """
+        role_class = self._role_class
+        if role_class is None or self._include_role_invalid_joins or next_recipe.role_key is None:
+            return False
+        path_edges = path_to_node.edges
+        for edge in reversed(path_edges):
+            if edge.recipe_step_to_append.add_model_join is not None:
+                return role_class in edge.role_classes_with_invalid_join
+        # Without a join, the path starts at the local model and the first edge is the entity that is used to
+        # access the model's own dimensions.
+        return len(path_edges) > 0 and role_class in path_edges[0].role_classes_with_invalid_join
 
     def _filter_denies_edge(
         self,

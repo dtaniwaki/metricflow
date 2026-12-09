@@ -34,6 +34,7 @@ from dbt_metricflow.cli.utils import (
 )
 from dbt_metricflow.cli.validation_result_formatter import ValidationResultFormatter
 from metricflow.engine.metricflow_engine import MetricFlowExplainResult, MetricFlowQueryRequest, MetricFlowQueryResult
+from metricflow.engine.models import Dimension
 from metricflow.telemetry.models import TelemetryLevel
 from metricflow.telemetry.reporter import TelemetryReporter, log_call
 from metricflow.validation.data_warehouse_model_validator import DataWarehouseModelValidator
@@ -342,6 +343,15 @@ def metrics(cfg: CLIConfiguration, show_all_dimensions: bool = False, search: Op
         )
 
 
+def _role_annotation(dimension: Dimension) -> str:
+    """Return the text that follows the name of a dimension that accepts a role."""
+    if dimension.role_key is None:
+        return ""
+    if dimension.requires_role:
+        return f" (roleable by {dimension.role_key}, role required)"
+    return f" (roleable by {dimension.role_key})"
+
+
 @list_command_group.command()
 @click.option(
     "--metrics",
@@ -368,7 +378,10 @@ def dimensions(cfg: CLIConfiguration, metrics: List[str]) -> None:
 
     spinner.succeed(f"🌱 We've found {len(dimensions)} common dimensions for metrics {metrics}.")
     for dimension in dimensions:
-        click.echo(f"• {click.style(dimension.granularity_free_dunder_name, bold=True, fg='green')}")
+        click.echo(
+            f"• {click.style(dimension.granularity_free_dunder_name, bold=True, fg='green')}"
+            f"{_role_annotation(dimension)}"
+        )
 
 
 @list_command_group.command()

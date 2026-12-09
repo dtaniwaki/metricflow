@@ -47,6 +47,7 @@ class DunderNameDescriptor:
     origin_model_ids: AnyLengthTuple[SemanticModelId]
     derived_from_model_ids: AnyLengthTuple[SemanticModelId]
     entity_key_queries_for_group_by_metric: AnyLengthTuple[EntityKeyQueryForGroupByMetric]
+    role_key: Optional[str] = None
 
     def merge(self, other: DunderNameDescriptor) -> DunderNameDescriptor:
         """Combine the properties of this with the other descriptor.
@@ -60,14 +61,25 @@ class DunderNameDescriptor:
         """
         # Fields like `element_type` and `time_grain` should be the same for both descriptors if there were no bugs
         # with the construction of the trie. Considering adding a check.
+        element_properties = self.element_properties + other.element_properties
+        role_key = self.role_key
+        if self.role_key != other.role_key:
+            # The item only accepts a role if every semantic model it comes from does, and with the same key.
+            role_key = None
+            element_properties = tuple(
+                element_property
+                for element_property in element_properties
+                if element_property is not GroupByItemProperty.ROLEABLE
+            )
         return DunderNameDescriptor(
             element_type=self.element_type,
             time_grain=self.time_grain,
             date_part=self.date_part,
-            element_properties=self.element_properties + other.element_properties,
+            element_properties=element_properties,
             origin_model_ids=self.origin_model_ids + other.origin_model_ids,
             derived_from_model_ids=self.derived_from_model_ids + other.derived_from_model_ids,
             entity_key_queries_for_group_by_metric=self.entity_key_queries_for_group_by_metric,
+            role_key=role_key,
         )
 
     def merge_derived_from_model_ids(
@@ -82,13 +94,5 @@ class DunderNameDescriptor:
             origin_model_ids=self.origin_model_ids,
             derived_from_model_ids=self.derived_from_model_ids + derived_from_model_ids,
             entity_key_queries_for_group_by_metric=self.entity_key_queries_for_group_by_metric,
-        )
-
-    def is_mergeable(self, other: DunderNameDescriptor) -> bool:
-        """Returns True if this descriptor can form a union with another descriptor."""
-        return (
-            self.element_type is other.element_type
-            and self.time_grain == other.time_grain
-            and self.date_part is other.date_part
-            and self.entity_key_queries_for_group_by_metric == other.entity_key_queries_for_group_by_metric
+            role_key=self.role_key,
         )

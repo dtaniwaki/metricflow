@@ -7,6 +7,7 @@ from metricflow_semantic_interfaces.call_parameter_sets import (
     ParseJinjaObjectException,
 )
 from metricflow_semantic_interfaces.enum_extension import assert_values_exhausted
+from metricflow_semantic_interfaces.errors import InvalidQuerySyntax
 from metricflow_semantic_interfaces.parsing.text_input.ti_description import (
     ObjectBuilderItemDescription,
     QueryItemType,
@@ -42,6 +43,10 @@ class JinjaObjectParser:
             return text_processor.collect_descriptions_from_template(
                 jinja_template=where_sql_template, valid_method_mapping=valid_method_mapping
             )
+        except InvalidQuerySyntax as e:
+            raise ParseJinjaObjectException(
+                f"Error while parsing Jinja template:\n{where_sql_template}", reason=str(e)
+            ) from e
         except Exception as e:
             raise ParseJinjaObjectException(f"Error while parsing Jinja template:\n{where_sql_template}") from e
 
@@ -86,6 +91,7 @@ class JinjaObjectParser:
                             date_part_name=description.date_part_name,
                             custom_granularity_names=custom_granularity_names,
                             descending=description.descending,
+                            role=description.role,
                         )
                     )
                 else:
@@ -95,6 +101,7 @@ class JinjaObjectParser:
                             entity_path=description.entity_path,
                             descending=description.descending,
                             descendant_of_value=description.descendant_of_value,
+                            role=description.role,
                         )
                     )
             elif item_type is QueryItemType.TIME_DIMENSION:
@@ -106,6 +113,7 @@ class JinjaObjectParser:
                         date_part_name=description.date_part_name,
                         custom_granularity_names=custom_granularity_names,
                         descending=description.descending,
+                        role=description.role,
                     )
                 )
             elif item_type is QueryItemType.ENTITY:

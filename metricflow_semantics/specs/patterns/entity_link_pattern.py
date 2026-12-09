@@ -55,6 +55,8 @@ class SpecPatternParameterSet:
     date_part: Optional[DatePart] = None
     metric_subquery_entity_links: Optional[Tuple[EntityReference, ...]] = None
     descending: Optional[bool] = None
+    # The role that matching specs must have. None matches only specs without a role.
+    role: Optional[str] = None
 
     @staticmethod
     def from_parameters(  # noqa: D102
@@ -65,6 +67,7 @@ class SpecPatternParameterSet:
         date_part: Optional[DatePart] = None,
         metric_subquery_entity_links: Optional[Tuple[EntityReference, ...]] = None,
         descending: Optional[bool] = None,
+        role: Optional[str] = None,
     ) -> SpecPatternParameterSet:
         return SpecPatternParameterSet(
             fields_to_compare=tuple(sorted(fields_to_compare)),
@@ -74,6 +77,7 @@ class SpecPatternParameterSet:
             date_part=date_part,
             metric_subquery_entity_links=metric_subquery_entity_links,
             descending=descending,
+            role=role,
         )
 
     def __post_init__(self) -> None:
@@ -95,6 +99,17 @@ class EntityLinkPattern(SpecPattern):
     """
 
     parameter_set: SpecPatternParameterSet
+
+    @property
+    @override
+    def role(self) -> Optional[str]:
+        return self.parameter_set.role
+
+    @override
+    def without_role(self) -> EntityLinkPattern:
+        if self.parameter_set.role is None:
+            return self
+        return replace(self, parameter_set=replace(self.parameter_set, role=None))
 
     def _match_entity_links(self, candidate_specs: Sequence[LinkableInstanceSpec]) -> Sequence[LinkableInstanceSpec]:
         assert self.parameter_set.entity_links is not None
@@ -131,7 +146,9 @@ class EntityLinkPattern(SpecPattern):
 
     @override
     def match(self, candidate_specs: Iterable[InstanceSpec]) -> Sequence[LinkableInstanceSpec]:
-        filtered_candidate_specs = group_specs_by_type(candidate_specs).linkable_specs
+        filtered_candidate_specs: Sequence[LinkableInstanceSpec] = tuple(
+            spec for spec in group_specs_by_type(candidate_specs).linkable_specs if spec.role == self.role
+        )
         # Checks that SpecPatternParameterSetField is valid wrt to the parameter set.
 
         # Entity links could be a partial match, so it's handled separately.

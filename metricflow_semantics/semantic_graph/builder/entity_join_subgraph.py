@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.builder.subgraph_generator import (
     SemanticSubgraphGenerator,
 )
@@ -23,6 +24,7 @@ from metricflow_semantics.semantic_graph.nodes.entity_nodes import (
 from metricflow_semantics.semantic_graph.sg_interfaces import (
     SemanticGraphEdge,
 )
+from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet
 from typing_extensions import override
 
 logger = logging.getLogger(__name__)
@@ -70,8 +72,23 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
             if right_model_id == left_model_id:
                 continue
 
+            # The join is valid in a role class if any of the entities on the right can be used.
+            entity_name_to_invalid_role_classes: dict[str, FrozenOrderedSet[RoleEquivalenceClass]] = {}
+            for join_descriptor in join_descriptors:
+                invalid_role_classes = entity_name_to_invalid_role_classes.get(join_descriptor.entity_name)
+                entity_name_to_invalid_role_classes[join_descriptor.entity_name] = (
+                    join_descriptor.invalid_role_classes
+                    if invalid_role_classes is None
+                    else FrozenOrderedSet(
+                        role_class
+                        for role_class in invalid_role_classes
+                        if role_class in join_descriptor.invalid_role_classes
+                    )
+                )
+
             # For all possible entities in the semantic model on the right.
             for join_descriptor in join_descriptors:
+                invalid_role_classes_for_join = entity_name_to_invalid_role_classes[join_descriptor.entity_name]
                 right_entity_node = ConfiguredEntityNode.get_instance(
                     entity_name=join_descriptor.entity_name,
                     model_id=right_model_id,
@@ -91,6 +108,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
                         tail_node=left_joined_model_node,
                         head_node=right_entity_node,
                         right_model_id=right_model_id,
+                        invalid_role_classes=invalid_role_classes_for_join,
                     )
                 )
                 # Add an edge from the local-model node to the configured-entity node.
@@ -99,6 +117,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
                         tail_node=left_local_model_node,
                         head_node=right_entity_node,
                         right_model_id=right_model_id,
+                        invalid_role_classes=invalid_role_classes_for_join,
                     )
                 )
 
@@ -128,6 +147,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
         #
         #   LocalModel(listings_source) -> ConfiguredEntity(listing_source) -> JoinedModel(listings_source)
         valid_join_to_entity_types = self._join_lookup.valid_join_to_entity_types
+        entity_name_to_role_invalid_classes = self._join_lookup.get_role_invalid_local_entities(left_model_id)
         for entity in left_model.entities:
             if entity.type in valid_join_to_entity_types:
                 entity_node = ConfiguredEntityNode.get_instance(
@@ -145,6 +165,7 @@ class EntityJoinSubgraphGenerator(SemanticSubgraphGenerator):
                     EntityRelationshipEdge.create(
                         tail_node=left_local_model_node,
                         head_node=entity_node,
+                        invalid_role_classes=entity_name_to_role_invalid_classes.get(entity.name, ()),
                     )
                 )
 

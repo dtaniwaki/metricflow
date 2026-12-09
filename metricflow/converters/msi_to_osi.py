@@ -78,6 +78,8 @@ class MSIToOSIConverter:
                 issues.append(
                     ConverterIssue(issue_type=ConverterIssueType.HIERARCHY_DROPPED, element_name=hierarchy.name)
                 )
+            if sm.role_key is not None:
+                issues.append(ConverterIssue(issue_type=ConverterIssueType.ROLE_KEY_DROPPED, element_name=sm.name))
             for entity in sm.entities:
                 if entity.identity != entity.name:
                     issues.append(

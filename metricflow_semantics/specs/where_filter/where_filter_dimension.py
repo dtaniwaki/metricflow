@@ -20,6 +20,7 @@ from metricflow_semantic_interfaces.call_parameter_sets import (
     TimeDimensionCallParameterSet,
 )
 from metricflow_semantic_interfaces.descendant_of_value import DescendantOfValue
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.protocols.protocol_hint import ProtocolHint
 from metricflow_semantic_interfaces.protocols.query_interface import (
     QueryInterfaceDimension,
@@ -49,6 +50,7 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
         time_granularity_name: Optional[str] = None,
         date_part: Optional[DatePart] = None,
         descendant_of_value: Optional[DescendantOfValue] = None,
+        role: Optional[str] = None,
     ) -> None:
         self._column_association_resolver = column_association_resolver
         self._resolved_spec_lookup = resolved_spec_lookup
@@ -59,6 +61,7 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
         self._time_granularity_name = time_granularity_name
         self._date_part = date_part
         self._descendant_of_value = descendant_of_value
+        self._role = role
 
     def grain(self, time_granularity_name: str) -> QueryInterfaceDimension:
         """The time granularity."""
@@ -72,6 +75,7 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
             time_granularity_name=time_granularity_name.lower(),
             date_part=self._date_part,
             descendant_of_value=self._descendant_of_value,
+            role=self._role,
         )
 
     def date_part(self, date_part_name: str) -> QueryInterfaceDimension:
@@ -86,6 +90,7 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
             time_granularity_name=self._time_granularity_name,
             date_part=DatePart(date_part_name.lower()),
             descendant_of_value=self._descendant_of_value,
+            role=self._role,
         )
 
     def descendant_of(self, value: Union[str, int]) -> QueryInterfaceDimension:
@@ -100,6 +105,7 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
             time_granularity_name=self._time_granularity_name,
             date_part=self._date_part,
             descendant_of_value=DescendantOfValue.create(value),
+            role=self._role,
         )
 
     def descending(self, _is_descending: bool) -> QueryInterfaceDimension:
@@ -118,12 +124,14 @@ class WhereFilterDimension(ProtocolHint[QueryInterfaceDimension]):
                 time_dimension_reference=TimeDimensionReference(self._element_name),
                 time_granularity_name=self._time_granularity_name,
                 date_part=self._date_part,
+                role=self._role,
             )
         else:
             call_parameter_set = DimensionCallParameterSet(
                 entity_path=self._entity_links,
                 dimension_reference=DimensionReference(self._element_name),
                 descendant_of_value=self._descendant_of_value,
+                role=self._role,
             )
 
         resolved_spec_key = ResolvedSpecLookUpKey(
@@ -171,8 +179,10 @@ class WhereFilterDimensionFactory(ProtocolHint[QueryInterfaceDimensionFactory]):
         self._rendered_spec_tracker = rendered_spec_tracker
         self._custom_granularity_names = custom_granularity_names
 
-    def create(self, name: str, entity_path: Sequence[str] = ()) -> WhereFilterDimension:
+    def create(self, name: str, entity_path: Sequence[str] = (), role: Optional[str] = None) -> WhereFilterDimension:
         """Create a WhereFilterDimension."""
+        if role is not None:
+            check_role_value(role)
         structured_name = StructuredLinkableSpecName.from_name(
             name.lower(), custom_granularity_names=self._custom_granularity_names
         )
@@ -185,4 +195,5 @@ class WhereFilterDimensionFactory(ProtocolHint[QueryInterfaceDimensionFactory]):
             element_name=structured_name.element_name,
             entity_links=tuple(EntityReference(entity_link_name.lower()) for entity_link_name in entity_path)
             + structured_name.entity_links,
+            role=role,
         )

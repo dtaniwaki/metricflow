@@ -4,13 +4,15 @@ import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 
 from metricflow_semantics.dag.mf_dag import DisplayedProperty
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_step import (
     AttributeRecipeStepProvider,
 )
 from metricflow_semantics.semantic_graph.sg_node_grouping import SemanticGraphNodeTypedCollection
-from metricflow_semantics.toolkit.collections.ordered_set import MutableOrderedSet
+from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet, MutableOrderedSet
 from metricflow_semantics.toolkit.dataclass_helpers import fast_frozen_dataclass
 from metricflow_semantics.toolkit.mf_graph.formatting.dot_attributes import DotGraphAttributeSet
 from metricflow_semantics.toolkit.mf_graph.graph_id import MetricFlowGraphId, SequentialGraphId
@@ -83,6 +85,16 @@ class SemanticGraphEdge(MetricFlowGraphEdge[SemanticGraphNode], AttributeRecipeS
     semantic model (via a configured-entity node for `listings`). The path's edges includes a recipe step that
     describes a join between the two semantic models.
     """
+
+    @cached_property
+    def required_role_class(self) -> Optional[RoleEquivalenceClass]:
+        """The role class that a path through this edge requires, or None if the edge does not need a role."""
+        return None
+
+    @cached_property
+    def role_classes_with_invalid_join(self) -> FrozenOrderedSet[RoleEquivalenceClass]:
+        """The role classes for which the semantic model that this edge joins is not joinable as it is declared."""
+        return FrozenOrderedSet()
 
     @override
     def pretty_format(self, format_context: PrettyFormatContext) -> Optional[str]:

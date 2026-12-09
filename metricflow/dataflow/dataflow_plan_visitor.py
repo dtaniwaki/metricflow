@@ -28,6 +28,7 @@ if typing.TYPE_CHECKING:
     from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
     from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
     from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+    from metricflow.dataflow.nodes.role_bind import RoleBindNode
     from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
     from metricflow.dataflow.nodes.where_filter import WhereFilterNode
     from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -71,6 +72,10 @@ class DataflowPlanNodeVisitor(Generic[VisitorOutputT], ABC):
 
     @abstractmethod
     def visit_where_constraint_node(self, node: WhereFilterNode) -> VisitorOutputT:  # noqa: D102
+        raise NotImplementedError
+
+    @abstractmethod
+    def visit_role_bind_node(self, node: RoleBindNode) -> VisitorOutputT:  # noqa: D102
         raise NotImplementedError
 
     @abstractmethod
@@ -186,6 +191,10 @@ class DataflowPlanNodeVisitorWithDefaultHandler(DataflowPlanNodeVisitor[VisitorO
 
     @override
     def visit_where_constraint_node(self, node: WhereFilterNode) -> VisitorOutputT:  # noqa: D102
+        return self._default_handler(node)
+
+    @override
+    def visit_role_bind_node(self, node: RoleBindNode) -> VisitorOutputT:  # noqa: D102
         return self._default_handler(node)
 
     @override

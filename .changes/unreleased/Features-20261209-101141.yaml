@@ -1,0 +1,6 @@
+kind: Features
+body: Add key roles. A semantic model `role_key` names a dimension and declares its `values` (a list of role values, or `dynamic`), so that a group-by item can be queried in a role with `role` in the object builder syntax, e.g. `Dimension('listing__grade', role='cleanliness')`. Roled items must be written in the object builder syntax in `group_by` and `order_by`, because dunder strings cannot carry a role. Result columns end with `___<role>`, e.g. `listing__grade___cleanliness`. On a semantic model that has measures and a role key, rows of other roles fall into the NULL group of a roled local dimension.
+time: 2026-12-09T10:11:41.143084+09:00
+custom:
+    Author: dtaniwaki
+    Issue: "240"

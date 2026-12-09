@@ -19,7 +19,7 @@ from metricflow_semantics.specs.patterns.spec_pattern import SpecPattern
 from metricflow_semantics.specs.patterns.typed_patterns import DimensionPattern, TimeDimensionPattern
 from typing_extensions import override
 
-from metricflow_semantic_interfaces.call_parameter_sets import ParseJinjaObjectException
+from metricflow_semantic_interfaces.call_parameter_sets import JinjaCallParameterSets, ParseJinjaObjectException
 from metricflow_semantic_interfaces.parsing.where_filter.jinja_object_parser import JinjaObjectParser, QueryItemLocation
 from metricflow_semantic_interfaces.references import EntityReference
 
@@ -42,21 +42,19 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
         semantic_manifest_lookup: SemanticManifestLookup,
         query_item_location: QueryItemLocation = QueryItemLocation.NON_ORDER_BY,
     ) -> SpecPattern:
-        if not self.input_str_follows_scheme(
-            input_str, semantic_manifest_lookup=semantic_manifest_lookup, query_item_location=query_item_location
-        ):
-            raise InvalidQuerySyntax(
-                f"The specified input {repr(input_str)} does not match the input described by the object builder "
-                f"pattern."
-            )
+        invalid_input_message = (
+            f"The specified input {repr(input_str)} does not match the input described by the object builder pattern."
+        )
+        if ObjectBuilderNamingScheme._NAME_REGEX.match(input_str) is None:
+            raise InvalidQuerySyntax(invalid_input_message)
         try:
-            call_parameter_sets = JinjaObjectParser.parse_call_parameter_sets(
-                where_sql_template="{{ " + input_str + " }}",
-                custom_granularity_names=semantic_manifest_lookup.semantic_model_lookup.custom_granularity_names,
-                query_item_location=query_item_location,
+            call_parameter_sets = self._parse_call_parameter_sets(
+                input_str, semantic_manifest_lookup, query_item_location
             )
         except ParseJinjaObjectException as e:
-            raise ValueError(f"A spec pattern can't be generated from the input string {repr(input_str)}") from e
+            raise InvalidQuerySyntax(
+                invalid_input_message if e.reason is None else f"{invalid_input_message} {e.reason}"
+            ) from e
 
         num_parameter_sets = (
             len(call_parameter_sets.dimension_call_parameter_sets)
@@ -65,7 +63,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
             + len(call_parameter_sets.metric_call_parameter_sets)
         )
         if num_parameter_sets != 1:
-            raise ValueError(f"Did not find exactly 1 call parameter set. Got: {num_parameter_sets}")
+            raise InvalidQuerySyntax(invalid_input_message)
 
         for dimension_call_parameter_set in call_parameter_sets.dimension_call_parameter_sets:
             return DimensionPattern(
@@ -78,6 +76,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
                         ParameterSetField.DATE_PART,
                     ),
                     descending=dimension_call_parameter_set.descending,
+                    role=dimension_call_parameter_set.role,
                 )
             )
 
@@ -93,6 +92,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
                         date_part=time_dimension_call_parameter_set.date_part,
                     ),
                     descending=time_dimension_call_parameter_set.descending,
+                    role=time_dimension_call_parameter_set.role,
                 )
             )
 
@@ -143,20 +143,42 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
         if ObjectBuilderNamingScheme._NAME_REGEX.match(input_str) is None:
             return False
         try:
-            call_parameter_sets = JinjaObjectParser.parse_call_parameter_sets(
-                where_sql_template="{{ " + input_str + " }}",
-                custom_granularity_names=semantic_manifest_lookup.semantic_model_lookup.custom_granularity_names,
-                query_item_location=query_item_location,
+            call_parameter_sets = self._parse_call_parameter_sets(
+                input_str, semantic_manifest_lookup, query_item_location
             )
-            return_value = (
-                len(call_parameter_sets.dimension_call_parameter_sets)
-                + len(call_parameter_sets.time_dimension_call_parameter_sets)
-                + len(call_parameter_sets.entity_call_parameter_sets)
-                + len(call_parameter_sets.metric_call_parameter_sets)
-            ) == 1
-            return return_value
         except ParseJinjaObjectException:
             return False
+        return (
+            len(call_parameter_sets.dimension_call_parameter_sets)
+            + len(call_parameter_sets.time_dimension_call_parameter_sets)
+            + len(call_parameter_sets.entity_call_parameter_sets)
+            + len(call_parameter_sets.metric_call_parameter_sets)
+        ) == 1
+
+    def invalid_syntax_reason(
+        self,
+        input_str: str,
+        semantic_manifest_lookup: SemanticManifestLookup,
+        query_item_location: QueryItemLocation = QueryItemLocation.NON_ORDER_BY,
+    ) -> Optional[str]:
+        """Returns why the input is not valid object-builder syntax, if the input has a reason that can be acted on."""
+        if ObjectBuilderNamingScheme._NAME_REGEX.match(input_str) is None:
+            return None
+        try:
+            self._parse_call_parameter_sets(input_str, semantic_manifest_lookup, query_item_location)
+        except ParseJinjaObjectException as e:
+            return e.reason
+        return None
+
+    @staticmethod
+    def _parse_call_parameter_sets(
+        input_str: str, semantic_manifest_lookup: SemanticManifestLookup, query_item_location: QueryItemLocation
+    ) -> JinjaCallParameterSets:
+        return JinjaObjectParser.parse_call_parameter_sets(
+            where_sql_template="{{ " + input_str + " }}",
+            custom_granularity_names=semantic_manifest_lookup.semantic_model_lookup.custom_granularity_names,
+            query_item_location=query_item_location,
+        )
 
     @override
     def __repr__(self) -> str:

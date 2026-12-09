@@ -15,7 +15,6 @@ from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import M
 from metricflow_semantics.semantic_graph.lookups.model_object_lookup import (
     ModelObjectLookup,
 )
-from metricflow_semantics.semantic_graph.model_id import SemanticModelId
 from metricflow_semantics.semantic_graph.nodes.entity_nodes import (
     JoinedModelNode,
     MetricTimeNode,
@@ -24,6 +23,7 @@ from metricflow_semantics.semantic_graph.nodes.entity_nodes import (
 )
 from metricflow_semantics.semantic_graph.sg_interfaces import (
     SemanticGraphEdge,
+    SemanticGraphNode,
 )
 from metricflow_semantics.toolkit.mf_type_aliases import AnyLengthTuple
 from typing_extensions import override
@@ -55,9 +55,20 @@ class TimeDimensionSubgraphGenerator(SemanticSubgraphGenerator):
         )
 
     def _add_edges_for_model(self, lookup: ModelObjectLookup, edge_list: list[SemanticGraphEdge]) -> None:
-        model_id = SemanticModelId.get_instance(model_name=lookup.semantic_model.name)
-        semantic_model_node = JoinedModelNode.get_instance(model_id)
+        self.add_edges_from_model_node(
+            lookup=lookup,
+            semantic_model_node=JoinedModelNode.get_instance(lookup.model_id),
+            edge_list=edge_list,
+        )
 
+    def add_edges_from_model_node(
+        self,
+        lookup: ModelObjectLookup,
+        semantic_model_node: SemanticGraphNode,
+        edge_list: list[SemanticGraphEdge],
+    ) -> None:
+        """Add edges from the given node to the time dimensions of the model."""
+        role_key_dimension = self._manifest_object_lookup.role_lookup.role_key_dimension(lookup.semantic_model.name)
         for time_dimension_name, time_grain in lookup.time_dimension_name_to_grain.items():
             time_dimension_node = TimeDimensionNode.get_instance(time_dimension_name)
             edge_list.append(
@@ -66,6 +77,7 @@ class TimeDimensionSubgraphGenerator(SemanticSubgraphGenerator):
                     head_node=time_dimension_node,
                     recipe_update=AttributeRecipeStep(
                         set_source_time_grain=time_grain,
+                        set_role_key=role_key_dimension,
                     ),
                 )
             )
