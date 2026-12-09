@@ -8,7 +8,7 @@ sql_engine: DuckDB
 -- Aggregate Inputs for Simple Metrics
 -- Compute Metrics via Expressions
 -- Write to DataTable
-WITH rss_36018_cte AS (
+WITH rss_36012_cte AS (
   -- Read Elements From Semantic Model 'users_source'
   SELECT
     home_state
@@ -30,22 +30,22 @@ FROM (
   FROM ***************************.fct_role_bookings bookings_source_src_36000
 ) subq_12
 LEFT OUTER JOIN (
-  -- Read From CTE For node_id=rss_36018
+  -- Read From CTE For node_id=rss_36012
   -- Select: ['home_state', 'user']
   SELECT
-    rss_36018_cte.user
+    rss_36012_cte.user
     , home_state
-  FROM rss_36018_cte
+  FROM rss_36012_cte
 ) subq_14
 ON
   subq_12.guest = subq_14.user
 LEFT OUTER JOIN (
-  -- Read From CTE For node_id=rss_36018
+  -- Read From CTE For node_id=rss_36012
   -- Select: ['home_state', 'user']
   SELECT
-    rss_36018_cte.user
+    rss_36012_cte.user
     , home_state
-  FROM rss_36018_cte
+  FROM rss_36012_cte
 ) subq_16
 ON
   subq_12.host = subq_16.user

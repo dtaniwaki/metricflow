@@ -81,7 +81,7 @@ test_filename: test_entity_role_source_scan.py
                                         <!-- aggregation_time_dimension = 'ds' -->
                                         <ReadSqlSourceNode>
                                             <!-- description = "Read From SemanticModelDataSet('bookings_source')" -->
-                                            <!-- node_id = NodeId(id_str='rss_36013') -->
+                                            <!-- node_id = NodeId(id_str='rss_36010') -->
                                             <!-- data_set = SemanticModelDataSet('bookings_source') -->
                                         </ReadSqlSourceNode>
                                     </MetricTimeDimensionTransformNode>
@@ -93,7 +93,7 @@ test_filename: test_entity_role_source_scan.py
                                         <!-- distinct = False -->
                                         <ReadSqlSourceNode>
                                             <!-- description = "Read From SemanticModelDataSet('users_source')" -->
-                                            <!-- node_id = NodeId(id_str='rss_36018') -->
+                                            <!-- node_id = NodeId(id_str='rss_36012') -->
                                             <!-- data_set = SemanticModelDataSet('users_source') -->
                                         </ReadSqlSourceNode>
                                     </SelectorNode>
@@ -176,7 +176,7 @@ test_filename: test_entity_role_source_scan.py
                                         <!-- aggregation_time_dimension = 'ds' -->
                                         <ReadSqlSourceNode>
                                             <!-- description = "Read From SemanticModelDataSet('bookings_source')" -->
-                                            <!-- node_id = NodeId(id_str='rss_36013') -->
+                                            <!-- node_id = NodeId(id_str='rss_36010') -->
                                             <!-- data_set = SemanticModelDataSet('bookings_source') -->
                                         </ReadSqlSourceNode>
                                     </MetricTimeDimensionTransformNode>
@@ -188,7 +188,7 @@ test_filename: test_entity_role_source_scan.py
                                         <!-- distinct = False -->
                                         <ReadSqlSourceNode>
                                             <!-- description = "Read From SemanticModelDataSet('users_source')" -->
-                                            <!-- node_id = NodeId(id_str='rss_36018') -->
+                                            <!-- node_id = NodeId(id_str='rss_36012') -->
                                             <!-- data_set = SemanticModelDataSet('users_source') -->
                                         </ReadSqlSourceNode>
                                     </SelectorNode>
