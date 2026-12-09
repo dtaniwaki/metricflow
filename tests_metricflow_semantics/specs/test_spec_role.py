@@ -74,22 +74,29 @@ def test_role_defaults_to_none() -> None:  # noqa: D103
 
 
 def test_dunder_name_with_role() -> None:  # noqa: D103
-    assert _dimension().dunder_name == "listing__host__score__cleanliness"
+    assert _dimension().dunder_name == "listing__host__score___cleanliness"
     assert _dimension(None).dunder_name == "listing__host__score"
-    assert _time_dimension().dunder_name == "listing__host__scored_at__month__cleanliness"
-    assert _time_dimension().with_grain(DAY).dunder_name == "listing__host__scored_at__day__cleanliness"
+    assert _time_dimension().dunder_name == "listing__host__scored_at__month___cleanliness"
+    assert _time_dimension().with_grain(DAY).dunder_name == "listing__host__scored_at__day___cleanliness"
     date_part_spec = TimeDimensionSpec(
         element_name="scored_at", entity_links=(LISTING,), date_part=DatePart.YEAR, role="cleanliness"
     )
-    assert date_part_spec.dunder_name == "listing__scored_at__extract_year__cleanliness"
+    assert date_part_spec.dunder_name == "listing__scored_at__extract_year___cleanliness"
+
+
+def test_role_name_does_not_collide_with_a_longer_entity_path() -> None:  # noqa: D103
+    roled = DimensionSpec(element_name="country", entity_links=(LISTING,), role="city")
+    two_hops = DimensionSpec(element_name="city", entity_links=(LISTING, EntityReference("country")))
+    assert roled.dunder_name == "listing__country___city"
+    assert roled.dunder_name != two_hops.dunder_name
 
 
 def test_column_names_with_role() -> None:  # noqa: D103
     resolver = DunderColumnAssociationResolver()
-    assert resolver.resolve_spec(_dimension()).column_name == "listing__host__score__cleanliness"
+    assert resolver.resolve_spec(_dimension()).column_name == "listing__host__score___cleanliness"
     assert (
         resolver.resolve_spec(_time_dimension()).column_name
-        == "listing__host__scored_at__month__cleanliness__complete__first_value"
+        == "listing__host__scored_at__month___cleanliness__complete__first_value"
     )
     assert (
         resolver.resolve_spec(_time_dimension(None)).column_name

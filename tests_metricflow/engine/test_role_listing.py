@@ -72,7 +72,7 @@ def test_role_values_are_not_listed(role_key_engine: MetricFlowEngine) -> None: 
     dunder_names = [dimension.dunder_name for dimension in role_key_engine.list_dimensions(metric_names=["bookings"])]
 
     assert len(dunder_names) == len(set(dunder_names))
-    assert "listing__score_value__special" not in dunder_names
+    assert "listing__score_value___special" not in dunder_names
 
 
 @pytest.mark.parametrize(("identity_name", "expected_identity"), ((None, "guest"), ("user", "user")))

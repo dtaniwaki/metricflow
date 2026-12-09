@@ -12,6 +12,7 @@ from metricflow_semantic_interfaces.type_enums.date_part import DatePart
 from metricflow_semantic_interfaces.type_enums.time_granularity import TimeGranularity
 
 DUNDER = "__"
+ROLE_SEPARATOR = "___"
 
 logger = logging.getLogger(__name__)
 
@@ -108,9 +109,10 @@ class StructuredLinkableSpecName:
             items.append(self.date_part_suffix(date_part=self.date_part))
         elif self.time_granularity_name:
             items.append(self.time_granularity_name)
+        name = DUNDER.join(items)
         if self.role:
-            items.append(self.role)
-        return DUNDER.join(items)
+            name = f"{name}{ROLE_SEPARATOR}{self.role}"
+        return name
 
     @property
     def entity_prefix(self) -> Optional[str]:

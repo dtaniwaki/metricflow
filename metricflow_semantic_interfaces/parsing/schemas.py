@@ -552,12 +552,14 @@ saved_query_schema = {
     "additionalProperties": False,
 }
 
+ROLE_VALUE_PATTERN = "^[a-z0-9]+(_[a-z0-9]+)*$(?!\\n)"
+
 role_type_override_schema = {
     "$id": "role_type_override_schema",
     "type": "object",
     "properties": {
         # Python's `$` also matches before a trailing newline, so it is excluded explicitly.
-        "role": {"type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$(?!\\n)"},
+        "role": {"type": "string", "pattern": ROLE_VALUE_PATTERN},
         "type": {"enum": entity_type_enum_values},
     },
     "additionalProperties": False,
@@ -581,10 +583,16 @@ role_key_schema = {
     "type": "object",
     "properties": {
         "dimension": {"type": "string"},
+        "values": {
+            "oneOf": [
+                {"enum": ["dynamic"]},
+                {"type": "array", "items": {"type": "string", "pattern": ROLE_VALUE_PATTERN}},
+            ]
+        },
         "entities": {"type": "array", "items": {"$ref": "role_key_entity_schema"}},
     },
     "additionalProperties": False,
-    "required": ["dimension"],
+    "required": ["dimension", "values"],
 }
 
 semantic_model_config_schema = {

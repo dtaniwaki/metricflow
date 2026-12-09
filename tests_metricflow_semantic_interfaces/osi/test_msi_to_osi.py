@@ -980,7 +980,9 @@ class TestConverterIssues:  # noqa: D101
             dimensions=[_dimension("score_kind")],
         )
         sm.role_key = PydanticRoleKey(
-            dimension="score_kind", entities=[PydanticRoleKeyEntity(entity="subject", type=EntityType.UNIQUE)]
+            dimension="score_kind",
+            values="dynamic",
+            entities=[PydanticRoleKeyEntity(entity="subject", type=EntityType.UNIQUE)],
         )
         result = MSIToOSIConverter().convert(_manifest(semantic_models=[sm]))
 

@@ -108,6 +108,7 @@ semantic_model:
 
   role_key:
     dimension: score_kind
+    values: [peer, special]
     entities:
       - entity: listing
         type: unique
@@ -137,6 +138,7 @@ semantic_model:
 
   role_key:
     dimension: owner_score_kind
+    values: dynamic
     entities:
       - entity: owner
         type: unique

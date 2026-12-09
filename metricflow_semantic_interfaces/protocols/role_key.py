@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import Optional, Protocol, Sequence
+from typing import Literal, Optional, Protocol, Sequence, Union
 
 from metricflow_semantic_interfaces.type_enums import EntityType
 
@@ -54,6 +54,29 @@ class RoleKey(Protocol):
     @abstractmethod
     def dimension(self) -> str:
         """The name of a categorical dimension of the semantic model."""
+        pass
+
+    @property
+    @abstractmethod
+    def values(self) -> Union[Literal["dynamic"], Sequence[str]]:
+        """The allowed role values, or `dynamic` if the values are decided at query time."""
+        pass
+
+    @property
+    @abstractmethod
+    def is_dynamic(self) -> bool:
+        """True if the allowed role values are not declared."""
+        pass
+
+    @property
+    @abstractmethod
+    def allowed_values(self) -> Sequence[str]:
+        """The declared role values. Empty if the values are dynamic."""
+        pass
+
+    @abstractmethod
+    def allows(self, value: str) -> bool:
+        """True if the role value may be used with this key. Every value is allowed if the values are dynamic."""
         pass
 
     @property

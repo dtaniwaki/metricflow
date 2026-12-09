@@ -25,6 +25,8 @@ class SemanticModelRoleKeyRule(SemanticManifestValidationRule[SemanticManifestT]
     * The key dimension exists in the semantic model, is categorical, and is not part of a validity window.
     * Each entity of the key exists in the semantic model and is listed once.
     * No entity type of the key is natural.
+    * The declared role values are lowercase letters and digits separated by single underscores, and are unique.
+    * A role overridden for an entity is one of the declared role values, unless the values are dynamic.
     * Role values are lowercase letters and digits separated by single underscores, and a role value is overridden at most once per entity.
     """
 
@@ -70,6 +72,21 @@ class SemanticModelRoleKeyRule(SemanticManifestValidationRule[SemanticManifestT]
                     f"be part of a validity window."
                 )
 
+        declared_values: Set[str] = set()
+        for value in role_key.allowed_values:
+            if not is_valid_role_value(value):
+                error(
+                    f"The role value `{value}` of the role key of semantic model `{semantic_model.name}` must be "
+                    f"lowercase letters and digits, optionally separated by single underscores (no `__`, no leading "
+                    f"or trailing `_`)."
+                )
+            if value in declared_values:
+                error(
+                    f"The role value `{value}` of the role key of semantic model `{semantic_model.name}` is "
+                    f"declared more than once."
+                )
+            declared_values.add(value)
+
         entity_names = {entity.name for entity in semantic_model.entities}
         seen_entities: Set[str] = set()
         for key_entity in role_key.entities:
@@ -108,6 +125,12 @@ class SemanticModelRoleKeyRule(SemanticManifestValidationRule[SemanticManifestT]
                     error(
                         f"The role `{role_type.role}` of entity `{key_entity.entity}` in semantic model "
                         f"`{semantic_model.name}` is declared more than once."
+                    )
+                if not role_key.allows(role_type.role):
+                    error(
+                        f"The role `{role_type.role}` of entity `{key_entity.entity}` in semantic model "
+                        f"`{semantic_model.name}` is not one of the role values of the role key: "
+                        f"{', '.join(role_key.allowed_values)}."
                     )
                 seen_roles.add((key_entity.entity, role_type.role))
 

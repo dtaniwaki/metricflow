@@ -4,6 +4,9 @@ import re
 
 from metricflow_semantic_interfaces.errors import InvalidQuerySyntax
 
+# The value of `values` in a role key that leaves the allowed role values to be decided at query time.
+DYNAMIC_ROLE_VALUES = "dynamic"
+
 # A role value is appended to dunder-separated names, so it must not contain `__` or start / end with `_`.
 # e.g. `cleanliness`, `role_3` and `3` are valid; `a__b`, `_a`, `a_` and `A` are not.
 _ROLE_VALUE_REGEX = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
