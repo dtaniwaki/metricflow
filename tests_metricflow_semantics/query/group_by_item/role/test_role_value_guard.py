@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 import pytest
 from metricflow_semantics.errors.error_classes import InvalidQueryException
@@ -190,18 +190,23 @@ def _manifest_with_saved_query(
 
 
 @pytest.mark.parametrize(
-    "saved_query_kwargs",
+    ("group_by", "where", "order_by"),
     [
-        {"group_by": [_group_by(REFUSED_VALUE)]},
-        {"group_by": [_group_by("peer")], "where": _where(REFUSED_VALUE)},
-        {"group_by": [_group_by(REFUSED_VALUE)], "order_by": [_group_by(REFUSED_VALUE)]},
+        ((_group_by(REFUSED_VALUE),), None, ()),
+        ((_group_by("peer"),), _where(REFUSED_VALUE), ()),
+        ((_group_by(REFUSED_VALUE),), None, (_group_by(REFUSED_VALUE),)),
     ],
     ids=["group_by", "where", "order_by"],
 )
 def test_refused_in_saved_query(  # noqa: D103
-    sg_06_role_key_manifest: PydanticSemanticManifest, saved_query_kwargs: Dict[str, Any]
+    sg_06_role_key_manifest: PydanticSemanticManifest,
+    group_by: Sequence[str],
+    where: Optional[str],
+    order_by: Sequence[str],
 ) -> None:
-    lookup = SemanticManifestLookup(_manifest_with_saved_query(sg_06_role_key_manifest, **saved_query_kwargs))
+    lookup = SemanticManifestLookup(
+        _manifest_with_saved_query(sg_06_role_key_manifest, group_by=group_by, where=where, order_by=order_by)
+    )
 
     with pytest.raises(InvalidQueryException) as exc_info:
         _parser(lookup).parse_and_validate_saved_query(saved_query_parameter=SavedQueryParameter("role_saved_query"))
