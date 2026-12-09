@@ -49,7 +49,7 @@ def test_role_class_that_makes_the_join_invalid_does_not_get_the_item(  # noqa: 
 
     assert "listing__review_text" in _annotated_specs(lookup, UNDECLARED_ROLE_CLASS)
     assert "listing__review_text" not in _annotated_specs(lookup, _BLOCKED_CLASS)
-    assert "listing__country" not in _annotated_specs(lookup, _BLOCKED_CLASS)
+    assert "listing__country" in _annotated_specs(lookup, _BLOCKED_CLASS)
 
 
 def test_items_of_other_models_are_not_affected_by_the_role_class(  # noqa: D103
@@ -126,3 +126,29 @@ def test_resolution_refuses_a_role_that_makes_the_local_entity_invalid(  # noqa:
     issue = resolution.issue_set.issues[0]
     assert isinstance(issue, InvalidRoleIssue)
     assert issue.reason is InvalidRoleReason.JOIN_INVALID_IN_ROLE
+
+
+def test_join_after_another_join_is_checked_with_the_role_class(  # noqa: D103
+    sg_07_role_key_invalid_join_manifest_lookup: SemanticManifestLookup,
+) -> None:
+    lookup = sg_07_role_key_invalid_join_manifest_lookup
+
+    assert "listing__owner__owner_review_text" in _annotated_specs(lookup, UNDECLARED_ROLE_CLASS)
+    assert "listing__owner__owner_review_text" not in _annotated_specs(lookup, _BLOCKED_CLASS)
+    resolution = _resolve(lookup, "Dimension('owner__owner_review_text', entity_path=['listing'], role='blocked')")
+    assert resolution.spec is None
+    issue = resolution.issue_set.issues[0]
+    assert isinstance(issue, InvalidRoleIssue)
+    assert issue.reason is InvalidRoleReason.JOIN_INVALID_IN_ROLE
+
+
+def test_role_only_binds_to_the_model_of_the_item_not_to_models_in_between(  # noqa: D103
+    sg_07_role_key_invalid_join_manifest_lookup: SemanticManifestLookup,
+) -> None:
+    """The join to the reviews is invalid in the `blocked` role, but the role is bound to the reviewers."""
+    lookup = sg_07_role_key_invalid_join_manifest_lookup
+
+    assert "listing__reviewer__reviewer_name" in _annotated_specs(lookup, _BLOCKED_CLASS)
+    resolution = _resolve(lookup, "Dimension('reviewer__reviewer_name', entity_path=['listing'], role='blocked')")
+    assert resolution.spec is not None
+    assert not resolution.issue_set.has_errors

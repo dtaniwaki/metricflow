@@ -44,6 +44,8 @@ semantic_model:
       type: primary
     - name: listing
       type: unique
+    - name: reviewer
+      type: foreign
 
   measures:
     - name: review_count
@@ -67,6 +69,74 @@ semantic_model:
         role_types:
           - role: blocked
             type: foreign
+
+---
+semantic_model:
+  name: listings_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: listings_source
+
+  entities:
+    - name: listing
+      type: primary
+    - name: owner
+      type: foreign
+
+  dimensions:
+    - name: country
+      type: categorical
+
+---
+semantic_model:
+  name: owner_reviews_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: owner_reviews_source
+
+  entities:
+    - name: owner_review
+      type: primary
+    - name: owner
+      type: unique
+
+  dimensions:
+    - name: owner_review_kind
+      type: categorical
+    - name: owner_review_text
+      type: categorical
+
+  role_key:
+    dimension: owner_review_kind
+    entities:
+      - entity: owner
+        role_types:
+          - role: blocked
+            type: foreign
+
+---
+semantic_model:
+  name: reviewers_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: reviewers_source
+
+  entities:
+    - name: reviewer
+      type: primary
+
+  dimensions:
+    - name: reviewer_kind
+      type: categorical
+    - name: reviewer_name
+      type: categorical
+
+  role_key:
+    dimension: reviewer_kind
+    entities: []
 
 ---
 metric:
