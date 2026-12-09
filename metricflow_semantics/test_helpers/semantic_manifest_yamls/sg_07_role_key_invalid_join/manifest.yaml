@@ -64,6 +64,7 @@ semantic_model:
 
   role_key:
     dimension: review_kind
+    values: dynamic
     entities:
       - entity: listing
         role_types:
@@ -110,6 +111,7 @@ semantic_model:
 
   role_key:
     dimension: owner_review_kind
+    values: dynamic
     entities:
       - entity: owner
         role_types:
@@ -136,6 +138,7 @@ semantic_model:
 
   role_key:
     dimension: reviewer_kind
+    values: dynamic
     entities: []
 
 ---

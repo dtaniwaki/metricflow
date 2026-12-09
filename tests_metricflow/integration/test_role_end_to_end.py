@@ -126,7 +126,7 @@ def test_dimension_only_with_two_roles_does_not_depend_on_order(engine: MetricFl
     rows = _rows(
         engine,
         (_LOCATION, _CLEANLINESS),
-        ("listing__grade__location", "listing__grade__cleanliness"),
+        ("listing__grade___location", "listing__grade___cleanliness"),
         metric_names=(),
     )
 
@@ -140,7 +140,7 @@ def test_dimension_only_with_three_roles_does_not_depend_on_order(  # noqa: D103
     rows = _rows(
         engine,
         tuple(f"Dimension('listing__grade', role='{role}')" for role in role_order),
-        tuple(f"listing__grade__{role}" for role in role_order),
+        tuple(f"listing__grade___{role}" for role in role_order),
         metric_names=(),
     )
 
