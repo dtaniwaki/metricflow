@@ -447,6 +447,7 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
         output_instance_set = from_data_set_output_instance_set
         select_columns: Tuple[SqlSelectColumn, ...] = ()
         sql_join_descs: List[SqlJoinDescription] = []
+        earlier_right_aliases_by_entity_column: Dict[str, List[str]] = {}
         for join_description in node.join_targets:
             join_on_entity = join_description.join_on_entity
             right_node_to_join = join_description.join_node
@@ -458,8 +459,14 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
                 left_data_set=AnnotatedSqlDataSet(data_set=from_data_set, alias=from_data_set_alias),
                 right_data_set=AnnotatedSqlDataSet(data_set=right_data_set, alias=right_data_set_alias),
                 join_description=join_description,
+                earlier_right_aliases_by_entity_column=earlier_right_aliases_by_entity_column,
             )
             sql_join_descs.append(sql_join_desc)
+            if join_description.right_entity is not None:
+                for column_association in right_data_set.column_associations_for_entity(join_description.right_entity):
+                    earlier_right_aliases_by_entity_column.setdefault(column_association.column_name, []).append(
+                        right_data_set_alias
+                    )
 
             if join_on_entity:
                 # Remove any instances that already have the join_on_entity as the leading link. This will prevent a duplicate

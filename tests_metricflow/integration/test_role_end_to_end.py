@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Optional
@@ -130,6 +131,26 @@ def test_dimension_only_with_two_roles_does_not_depend_on_order(engine: MetricFl
     )
 
     assert rows == {("B", "A"), (None, "C"), ("D", None)}
+
+
+@pytest.mark.parametrize("role_order", tuple(itertools.permutations(("cleanliness", "ambience", "noise"))))
+def test_dimension_only_with_three_roles_does_not_depend_on_order(  # noqa: D103
+    engine: MetricFlowEngine, role_order: tuple[str, ...]
+) -> None:
+    rows = _rows(
+        engine,
+        tuple(f"Dimension('listing__grade', role='{role}')" for role in role_order),
+        tuple(f"listing__grade__{role}" for role in role_order),
+        metric_names=(),
+    )
+
+    roles = ("cleanliness", "ambience", "noise")
+    column_of_role = {role: index for index, role in enumerate(role_order)}
+    assert {tuple(row[column_of_role[role]] for role in roles) for row in rows} == {
+        ("A", None, None),
+        ("C", None, None),
+        (None, "E", "F"),
+    }
 
 
 @pytest.mark.parametrize("non_roleable_item", ("listing__country", "listing__score_kind"))
