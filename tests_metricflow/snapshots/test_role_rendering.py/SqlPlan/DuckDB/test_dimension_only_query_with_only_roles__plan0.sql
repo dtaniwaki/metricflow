@@ -167,7 +167,7 @@ FROM (
         ) subq_2
         WHERE subq_2.score_kind = 'cleanliness'
       ) subq_3
-      LEFT OUTER JOIN (
+      FULL OUTER JOIN (
         -- Select: ['grade__location', 'listing']
         SELECT
           subq_5.listing

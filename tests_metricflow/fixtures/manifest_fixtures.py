@@ -5,7 +5,7 @@ import pathlib
 from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, Mapping
+from typing import Dict, Mapping, Optional
 
 import pytest
 from metricflow_semantics.dag.sequential_id import SequentialIdGenerator
@@ -50,6 +50,7 @@ from metricflow_semantics.test_helpers.semantic_manifest_yamls.simple_multi_hop_
 from metricflow_semantics.test_helpers.time_helpers import ConfigurableTimeSource
 from metricflow_semantics.toolkit.mf_logging.lazy_formattable import LazyFormat
 
+from metricflow.dataflow.builder.builder_cache import DataflowPlanBuilderCache
 from metricflow.dataflow.builder.dataflow_plan_builder import DataflowPlanBuilder
 from metricflow.dataflow.builder.source_node import SourceNodeBuilder, SourceNodeSet
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
@@ -247,7 +248,14 @@ class MetricFlowEngineTestFixture:
 
         This should be recreated for each test since DataflowPlanBuilder contains a stateful cache.
         """
+        return self.create_dataflow_plan_builder()
+
+    def create_dataflow_plan_builder(
+        self, dataflow_plan_builder_cache: Optional[DataflowPlanBuilderCache] = None
+    ) -> DataflowPlanBuilder:
+        """Return a new DataflowPlanBuilder, optionally using the given cache."""
         return DataflowPlanBuilder(
+            dataflow_plan_builder_cache=dataflow_plan_builder_cache,
             source_node_set=self.source_node_set,
             semantic_manifest_lookup=self.semantic_manifest_lookup,
             node_output_resolver=self._node_output_resolver.copy(),

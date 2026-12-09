@@ -60,5 +60,8 @@ class LruCache(Generic[KeyT, ValueT]):
 
             self._cache_dict[key] = value
 
+    def __len__(self) -> int:  # noqa: D105
+        return len(self._cache_dict)
+
     def copy(self) -> LruCache:  # noqa: D102
         return LruCache(max_cache_items=self._max_cache_items, cache_dict=dict(self._cache_dict))

@@ -170,7 +170,6 @@ class DataflowPlanBuilder:
         self._cache = dataflow_plan_builder_cache or DataflowPlanBuilderCache()
         self._metric_evaluation_plan_formatter = MetricEvaluationPlanTableFormatter()
         self._query_helper = MetricQueryHelper(metric_lookup=semantic_manifest_lookup.metric_lookup)
-        self._role_bind_node_cache: Dict[Tuple[DataflowPlanNode, str], RoleBindNode] = {}
 
     def build_plan(
         self,
@@ -1071,9 +1070,7 @@ class DataflowPlanBuilder:
         """Bind each source node of a semantic model that has a role key to each of the roles."""
         role_bind_nodes: List[RoleBindNode] = []
         for source_node in self._source_node_set.source_nodes_for_group_by_item_queries:
-            if not isinstance(source_node, ReadSqlSourceNode):
-                continue
-            semantic_model_reference = source_node.data_set.semantic_model_reference
+            semantic_model_reference = source_node.input_semantic_model
             if semantic_model_reference is None:
                 continue
             semantic_model = self._semantic_model_lookup.get_by_reference(semantic_model_reference)
@@ -1081,13 +1078,12 @@ class DataflowPlanBuilder:
                 continue
             key_dimension_spec = DimensionSpec(element_name=semantic_model.role_key.dimension, entity_links=())
             for role in roles:
-                cache_key = (source_node, role)
-                role_bind_node = self._role_bind_node_cache.get(cache_key)
+                role_bind_node = self._cache.get_role_bind_node(source_node, role)
                 if role_bind_node is None:
                     role_bind_node = RoleBindNode.create(
                         parent_node=source_node, key_dimension_spec=key_dimension_spec, role=role
                     )
-                    self._role_bind_node_cache[cache_key] = role_bind_node
+                    self._cache.set_role_bind_node(source_node, role, role_bind_node)
                 role_bind_nodes.append(role_bind_node)
         return role_bind_nodes
 

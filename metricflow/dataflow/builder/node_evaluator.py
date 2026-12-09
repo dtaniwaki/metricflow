@@ -248,7 +248,7 @@ class NodeEvaluatorForLinkableInstances:
             entity_specs_in_right_node = data_set_in_right_node.instance_set.spec_set.entity_specs
             right_role_binding = right_node.role_binding
             right_role = right_role_binding.role if right_role_binding is not None else None
-            join_type_for_right_node = default_join_type if right_role is None else SqlJoinType.LEFT_OUTER
+            join_type_for_right_node = default_join_type
 
             # For each unlinked entity in the data set, create a candidate for joining.
             # For a data set to be useful for satisfying a linkable spec, it needs to have the entity
