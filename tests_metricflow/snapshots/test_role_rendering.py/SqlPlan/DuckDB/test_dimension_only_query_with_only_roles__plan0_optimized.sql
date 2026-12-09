@@ -27,7 +27,7 @@ FROM (
   FROM rss_36015_cte
   WHERE score_kind = 'cleanliness'
 ) subq_11
-LEFT OUTER JOIN (
+FULL OUTER JOIN (
   -- Read From CTE For node_id=rss_36015
   -- Bind Role: location
   -- Select: ['grade__location', 'listing']
