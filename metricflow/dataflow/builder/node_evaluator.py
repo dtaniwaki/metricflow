@@ -83,6 +83,8 @@ class JoinLinkableInstancesRecipe:
             raise RuntimeError("`join_on_entity` is required unless using CROSS JOIN.")
         if self.join_on_entity is None and self.right_join_on_entity is not None:
             raise RuntimeError("`right_join_on_entity` requires `join_on_entity`.")
+        if self.right_join_on_entity == self.join_on_entity:
+            object.__setattr__(self, "right_join_on_entity", None)
 
     @property
     def right_entity(self) -> Optional[EntityReference]:

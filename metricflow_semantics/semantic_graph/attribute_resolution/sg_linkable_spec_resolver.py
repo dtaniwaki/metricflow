@@ -109,7 +109,7 @@ class SemanticGraphGroupByItemSetResolver(GroupByItemSetResolver):
                 source_nodes, set_filter
             ).dunder_name_trie
             group_by_metric_trie = self._group_by_metric_resolver.resolve_trie(
-                source_nodes, set_filter.without_role_class() if set_filter is not None else None
+                source_nodes, set_filter
             ).dunder_name_trie
             tries_to_union.append(local_model_trie)
             tries_to_union.append(group_by_metric_trie)
@@ -213,9 +213,7 @@ class SemanticGraphGroupByItemSetResolver(GroupByItemSetResolver):
             )
 
         simple_trie = self._simple_resolver.resolve_trie(source_nodes, set_filter).dunder_name_trie
-        group_by_metric_trie = self._group_by_metric_resolver.resolve_trie(
-            source_nodes, set_filter.without_role_class() if set_filter is not None else None
-        ).dunder_name_trie
+        group_by_metric_trie = self._group_by_metric_resolver.resolve_trie(source_nodes, set_filter).dunder_name_trie
 
         result = GroupByItemSet.create_from_trie(simple_trie, group_by_metric_trie)
         return self._result_cache_for_common_set.set_and_get(

@@ -13,7 +13,7 @@ from metricflow_semantics.model.semantics.entity_join_validity import (
 from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import ManifestObjectLookup
 from metricflow_semantics.semantic_graph.model_id import SemanticModelId
-from metricflow_semantics.toolkit.collections.ordered_set import MutableOrderedSet, OrderedSet
+from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet, MutableOrderedSet, OrderedSet
 from metricflow_semantics.toolkit.dataclass_helpers import fast_frozen_dataclass
 from typing_extensions import override
 
@@ -29,6 +29,8 @@ class JoinModelOnRightDescriptor:
     entity_name: str
     right_entity_name: str
     join_type: EntityJoinType
+    # The role classes in which the right model's entity types make the join invalid.
+    invalid_role_classes: FrozenOrderedSet[RoleEquivalenceClass]
 
 
 @fast_frozen_dataclass()
@@ -104,6 +106,24 @@ class SemanticModelJoinLookup:
                             entity_name=left_entity_name,
                             right_entity_name=right_entity_name,
                             join_type=join_type,
+                            invalid_role_classes=FrozenOrderedSet(
+                                role_class
+                                for role_class in self._role_lookup.equivalence_classes
+                                if self._role_lookup.has_role_key(right_model_id.model_name)
+                                and EntityJoinValidator.evaluate(
+                                    left=EntityJoinEndpoint(
+                                        entity_type=left_entity_type,
+                                        has_validity_dimensions=left_model_has_validity_dimensions,
+                                    ),
+                                    right=EntityJoinEndpoint(
+                                        entity_type=self._role_lookup.entity_type_in_class(
+                                            right_model_id.model_name, right_entity_name, role_class
+                                        ),
+                                        has_validity_dimensions=right_model_has_validity_dimension,
+                                    ),
+                                )
+                                is None
+                            ),
                         )
                     )
         return right_model_id_to_join_descriptors
@@ -127,7 +147,7 @@ class SemanticModelJoinLookup:
                 if right_model_id == left_model_id:
                     continue
                 right_model_name = right_model_id.model_name
-                if role_lookup.role_key_dimension(right_model_name) is None:
+                if not role_lookup.has_role_key(right_model_name):
                     continue
                 right_model_lookup = self._model_id_to_lookup[right_model_id]
                 right_model_has_validity_dimension = self._model_id_to_has_validity_dimensions[right_model_id]
@@ -146,8 +166,8 @@ class SemanticModelJoinLookup:
                         join_type = EntityJoinValidator.evaluate(
                             left=left_endpoint,
                             right=EntityJoinEndpoint(
-                                entity_type=role_lookup.role_context_entity_type(
-                                    right_model_name, right_entity_name, role_class.declared_role
+                                entity_type=role_lookup.entity_type_in_class(
+                                    right_model_name, right_entity_name, role_class
                                 ),
                                 has_validity_dimensions=right_model_has_validity_dimension,
                             ),
@@ -172,13 +192,13 @@ class SemanticModelJoinLookup:
         role_lookup = self._role_lookup
         model_name = model_id.model_name
         result: dict[RoleEquivalenceClass, MutableOrderedSet[str]] = defaultdict(MutableOrderedSet)
-        if role_lookup.role_key_dimension(model_name) is None:
+        if not role_lookup.has_role_key(model_name):
             return result
         for entity in self._model_id_to_lookup[model_id].semantic_model.entities:
             if entity.type in self.valid_join_to_entity_types:
                 continue
             for role_class in role_lookup.equivalence_classes:
-                role_type = role_lookup.role_context_entity_type(model_name, entity.name, role_class.declared_role)
+                role_type = role_lookup.entity_type_in_class(model_name, entity.name, role_class)
                 if role_type in self.valid_join_to_entity_types:
                     result[role_class].add(entity.name)
         return result

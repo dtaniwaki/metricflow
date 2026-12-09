@@ -22,6 +22,7 @@ class InvalidRoleReason(Enum):
     METRIC_TIME = "metric_time"
     ENTITY = "entity"
     GROUP_BY_METRIC = "group_by_metric"
+    JOIN_INVALID_IN_ROLE = "join_invalid_in_role"
 
     @property
     def description(self) -> str:  # noqa: D102
@@ -36,6 +37,11 @@ class InvalidRoleReason(Enum):
             return "Entities do not accept a role. A role can only be bound to a dimension or a time dimension."
         elif self is InvalidRoleReason.GROUP_BY_METRIC:
             return "Group-by metrics do not accept a role. A role can only be bound to a dimension or a time dimension."
+        elif self is InvalidRoleReason.JOIN_INVALID_IN_ROLE:
+            return (
+                "The role changes the type of an entity that the semantic model of the item is joined with, which"
+                " makes the join invalid."
+            )
         else:
             raise RuntimeError(f"Unhandled reason: {self}")
 

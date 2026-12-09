@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 
-from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_step import AttributeRecipeStep
 from metricflow_semantics.semantic_graph.builder.subgraph_generator import (
     SemanticSubgraphGenerator,
@@ -70,12 +69,7 @@ class CategoricalDimensionSubgraphGenerator(SemanticSubgraphGenerator):
         """Add edges from the given node to the categorical dimensions of the model."""
         role_key_dimension = self._manifest_object_lookup.role_lookup.role_key_dimension(lookup.semantic_model.name)
         roleable_recipe_step = (
-            AttributeRecipeStep(
-                add_properties=(GroupByItemProperty.ROLEABLE,),
-                set_role_key=role_key_dimension,
-            )
-            if role_key_dimension is not None
-            else None
+            AttributeRecipeStep(set_role_key=role_key_dimension) if role_key_dimension is not None else None
         )
         edge_list.extend(
             [

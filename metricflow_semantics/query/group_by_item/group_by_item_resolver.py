@@ -92,6 +92,13 @@ class AvailableGroupByItemsResolution:
 _AvailableItemsCacheKey = Tuple[int, Tuple[int, ...], Optional[str]]
 
 
+@dataclass(frozen=True)
+class _RolePushDownResult:
+    push_down_result: PushDownResult
+    # True if the only candidates are behind a join that the role makes invalid.
+    join_invalid_in_role: bool
+
+
 class GroupByItemResolver:
     """Resolves group-by items for potentially ambiguous inputs that are specified in queries / filters."""
 
@@ -118,13 +125,14 @@ class GroupByItemResolver:
         common grain is returned, unless the spec is metric_time, in which case the default grain is returned.
         """
         role = spec_pattern.role
-        push_down_result = self._push_down(
+        role_push_down_result = self._push_down(
             resolution_node=self._resolution_dag.sink_node,
             source_spec_patterns=(spec_pattern.without_role(), NoGroupByMetricPattern()),
             suggestion_generator=suggestion_generator,
             filter_location=None,
             role=role,
         )
+        push_down_result = role_push_down_result.push_down_result
 
         if push_down_result.candidate_set.num_candidates == 0:
             return GroupByItemResolution(
@@ -164,6 +172,7 @@ class GroupByItemResolver:
 
         return self._resolution_for_single_candidate(
             push_down_result=push_down_result,
+            join_invalid_in_role=role_push_down_result.join_invalid_in_role,
             role=role,
             suggestion_generator=suggestion_generator,
             resolution_node=self._resolution_dag.sink_node,
@@ -191,13 +200,14 @@ class GroupByItemResolver:
         )
 
         role = spec_pattern.role
-        push_down_result = self._push_down(
+        role_push_down_result = self._push_down(
             resolution_node=resolution_node,
             source_spec_patterns=(spec_pattern.without_role(),),
             suggestion_generator=suggestion_generator,
             filter_location=filter_location,
             role=role,
         )
+        push_down_result = role_push_down_result.push_down_result
 
         for candidate_filter in (
             # Default pattern must come first to avoid removing default grain options prematurely.
@@ -229,6 +239,7 @@ class GroupByItemResolver:
 
         return self._resolution_for_single_candidate(
             push_down_result=push_down_result,
+            join_invalid_in_role=role_push_down_result.join_invalid_in_role,
             role=role,
             suggestion_generator=suggestion_generator,
             resolution_node=resolution_node,
@@ -241,15 +252,22 @@ class GroupByItemResolver:
         suggestion_generator: Optional[QueryItemSuggestionGenerator],
         filter_location: Optional[WhereFilterLocation],
         role: Optional[str],
-    ) -> PushDownResult:
+    ) -> _RolePushDownResult:
         """Push the candidates matching the patterns to the given node.
 
         With a role, the items that accept one are the only candidates so that an item with the same name from a
         semantic model without a role key does not make the match ambiguous. If none of them match, the items that
-        do not accept a role are considered so that the issue can say why the role can't be bound.
+        do not accept a role are considered so that the issue can say why the role can't be bound. Last, the items
+        behind a join that the role makes invalid are considered for the same reason.
         """
+        attempts: Sequence[Tuple[bool, bool]]
+        if role is None:
+            attempts = ((False, False),)
+        else:
+            attempts = ((True, False), (False, False), (False, True))
         push_down_result: Optional[PushDownResult] = None
-        for roleable_only in (True, False) if role is not None else (False,):
+        include_role_invalid_joins = False
+        for roleable_only, include_role_invalid_joins in attempts:
             push_down_result = resolution_node.accept(
                 _PushDownGroupByItemCandidatesVisitor(
                     manifest_lookup=self._manifest_lookup,
@@ -259,16 +277,21 @@ class GroupByItemResolver:
                     filter_location=filter_location,
                     role=role,
                     roleable_only=roleable_only,
+                    include_role_invalid_joins=include_role_invalid_joins,
                 )
             )
             if push_down_result.candidate_set.num_candidates > 0:
                 break
         assert push_down_result is not None
-        return push_down_result
+        return _RolePushDownResult(
+            push_down_result=push_down_result,
+            join_invalid_in_role=include_role_invalid_joins and push_down_result.candidate_set.num_candidates > 0,
+        )
 
     def _resolution_for_single_candidate(
         self,
         push_down_result: PushDownResult,
+        join_invalid_in_role: bool,
         role: Optional[str],
         suggestion_generator: Optional[QueryItemSuggestionGenerator],
         resolution_node: GroupByItemResolutionNode,
@@ -283,7 +306,11 @@ class GroupByItemResolver:
             )
 
         annotated_spec = candidate_set.linkable_element_set.annotated_specs[0]
-        invalid_role_reason = self._invalid_role_reason(annotated_spec)
+        invalid_role_reason = (
+            InvalidRoleReason.JOIN_INVALID_IN_ROLE
+            if join_invalid_in_role
+            else self._invalid_role_reason(annotated_spec)
+        )
         if invalid_role_reason is not None:
             input_suggestions: Sequence[str] = ()
             if suggestion_generator is not None:

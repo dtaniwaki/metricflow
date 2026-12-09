@@ -6,6 +6,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from metricflow_semantics.errors.error_classes import InvalidSemanticModelError
 from metricflow_semantics.model.semantics.dimension_lookup import DimensionLookup
+from metricflow_semantics.model.semantics.role_lookup import RoleLookup
 from metricflow_semantics.naming.linkable_spec_name import StructuredLinkableSpecName
 from metricflow_semantics.specs.dimension_spec import DimensionSpec
 from metricflow_semantics.specs.entity_spec import EntitySpec
@@ -56,6 +57,10 @@ class SemanticModelLookup:
             self._add_semantic_model(semantic_model)
 
         self._dimension_lookup = DimensionLookup(sorted_semantic_models)
+
+    @cached_property
+    def role_lookup(self) -> RoleLookup:  # noqa: D102
+        return RoleLookup(self._semantic_model_reference_to_semantic_model.values())
 
     @cached_property
     def custom_granularity_names(self) -> Tuple[str, ...]:

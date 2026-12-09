@@ -20,7 +20,6 @@ if typing.TYPE_CHECKING:
         JoinedModelNode,
         LocalModelNode,
         MetricTimeNode,
-        RoleJoinedModelNode,
         SimpleMetricNode,
         TimeDimensionNode,
         TimeNode,
@@ -41,9 +40,6 @@ class SemanticGraphNodeTypedCollection:
         default_factory=lambda: MutableOrderedSet()
     )
     local_model_nodes: MutableOrderedSet[LocalModelNode] = dataclasses.field(
-        default_factory=lambda: MutableOrderedSet()
-    )
-    role_joined_model_nodes: MutableOrderedSet[RoleJoinedModelNode] = dataclasses.field(
         default_factory=lambda: MutableOrderedSet()
     )
     time_dimension_nodes: MutableOrderedSet[TimeDimensionNode] = dataclasses.field(

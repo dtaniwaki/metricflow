@@ -202,6 +202,9 @@ class AttributeRecipe:
             if recipe_time_grain is not None and source_time_grain is not recipe_time_grain.base_granularity:
                 properties.add(GroupByItemProperty.DERIVED_TIME_GRANULARITY)
 
+        if self.role_key is not None:
+            properties.add(GroupByItemProperty.ROLEABLE)
+
         return properties
 
     def resolve_element_name(self) -> Optional[str]:

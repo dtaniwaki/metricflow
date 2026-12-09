@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import logging
 from functools import cached_property
-from typing import Optional
+from typing import Iterable, Optional
 
 from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_step import (
     AttributeRecipeStep,
 )
-from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel, RoleOnlyJoinLabel
+from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel
 from metricflow_semantics.semantic_graph.model_id import SemanticModelId
 from metricflow_semantics.semantic_graph.sg_interfaces import SemanticGraphEdge, SemanticGraphNode
 from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet, OrderedSet
@@ -26,32 +27,42 @@ class JoinToModelEdge(SemanticGraphEdge):
     """Edge that describes joining a model on the right side."""
 
     right_model_id: SemanticModelId
+    # The role classes in which the join is not valid because the right model's role changes its entity types.
+    invalid_role_classes: FrozenOrderedSet[RoleEquivalenceClass]
 
     @staticmethod
     def create(  # noqa: D102
         tail_node: SemanticGraphNode,
         head_node: SemanticGraphNode,
         right_model_id: SemanticModelId,
+        invalid_role_classes: Iterable[RoleEquivalenceClass] = (),
     ) -> JoinToModelEdge:
         return JoinToModelEdge(
             tail_node=tail_node,
             head_node=head_node,
             right_model_id=right_model_id,
+            invalid_role_classes=FrozenOrderedSet(sorted(invalid_role_classes, key=lambda x: x.sort_key)),
         )
 
     @cached_property
     @override
     def comparison_key(self) -> ComparisonKey:
-        return (self.tail_node, self.head_node, self.right_model_id)
+        return (
+            self.tail_node,
+            self.head_node,
+            self.right_model_id,
+            tuple(role_class.sort_key for role_class in self.invalid_role_classes),
+        )
 
     @cached_property
     @override
     def inverse(self) -> JoinToModelEdge:
-        return JoinToModelEdge.create(
-            tail_node=self.tail_node,
-            head_node=self.head_node,
-            right_model_id=self.right_model_id,
-        )
+        return self
+
+    @cached_property
+    @override
+    def role_classes_with_invalid_join(self) -> FrozenOrderedSet[RoleEquivalenceClass]:
+        return self.invalid_role_classes
 
     @cached_property
     @override
@@ -208,24 +219,23 @@ class RoleOnlyJoinEdge(SemanticGraphEdge):
     """
 
     entity_link_name: str
-    # None if the model is the one that the path started from, so that no join is needed.
-    right_model_id: Optional[SemanticModelId]
-    declared_role: Optional[str]
+    right_model_id: SemanticModelId
+    role_class: RoleEquivalenceClass
 
     @staticmethod
     def create(  # noqa: D102
         tail_node: SemanticGraphNode,
         head_node: SemanticGraphNode,
         entity_link_name: str,
-        right_model_id: Optional[SemanticModelId],
-        declared_role: Optional[str],
+        right_model_id: SemanticModelId,
+        role_class: RoleEquivalenceClass,
     ) -> RoleOnlyJoinEdge:
         return RoleOnlyJoinEdge(
             tail_node=tail_node,
             head_node=head_node,
             entity_link_name=entity_link_name,
             right_model_id=right_model_id,
-            declared_role=declared_role,
+            role_class=role_class,
         )
 
     @cached_property
@@ -235,21 +245,14 @@ class RoleOnlyJoinEdge(SemanticGraphEdge):
             self.tail_node,
             self.head_node,
             self.entity_link_name,
-            self.right_model_id.model_name if self.right_model_id is not None else "",
-            self.declared_role is None,
-            self.declared_role or "",
+            self.right_model_id.model_name,
+            self.role_class.sort_key,
         )
 
     @cached_property
     @override
     def inverse(self) -> RoleOnlyJoinEdge:
-        return RoleOnlyJoinEdge.create(
-            tail_node=self.tail_node,
-            head_node=self.head_node,
-            entity_link_name=self.entity_link_name,
-            right_model_id=self.right_model_id,
-            declared_role=self.declared_role,
-        )
+        return self
 
     @cached_property
     @override
@@ -263,10 +266,64 @@ class RoleOnlyJoinEdge(SemanticGraphEdge):
 
     @cached_property
     @override
-    def required_role_class_label(self) -> RoleClassLabel:
-        return RoleClassLabel.get_instance(self.declared_role)
+    def required_role_class(self) -> RoleEquivalenceClass:
+        return self.role_class
 
     @cached_property
     @override
     def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
-        return FrozenOrderedSet((RoleOnlyJoinLabel.get_instance(), self.required_role_class_label))
+        return FrozenOrderedSet((RoleClassLabel.get_instance(self.role_class),))
+
+
+@fast_frozen_dataclass(order=False)
+class RoleOnlyLocalEntityEdge(SemanticGraphEdge):
+    """Edge that lets a model's own dimensions be queried through an entity that is only joinable inside a role.
+
+    No join is needed as the dimensions are in the model that the path started from.
+    """
+
+    entity_link_name: str
+    role_class: RoleEquivalenceClass
+
+    @staticmethod
+    def create(  # noqa: D102
+        tail_node: SemanticGraphNode,
+        head_node: SemanticGraphNode,
+        entity_link_name: str,
+        role_class: RoleEquivalenceClass,
+    ) -> RoleOnlyLocalEntityEdge:
+        return RoleOnlyLocalEntityEdge(
+            tail_node=tail_node,
+            head_node=head_node,
+            entity_link_name=entity_link_name,
+            role_class=role_class,
+        )
+
+    @cached_property
+    @override
+    def comparison_key(self) -> ComparisonKey:
+        return (self.tail_node, self.head_node, self.entity_link_name, self.role_class.sort_key)
+
+    @cached_property
+    @override
+    def inverse(self) -> RoleOnlyLocalEntityEdge:
+        return self
+
+    @cached_property
+    @override
+    def recipe_step_to_append(self) -> AttributeRecipeStep:
+        return AttributeRecipeStep(
+            add_entity_link=self.entity_link_name,
+            add_dunder_name_element=self.entity_link_name,
+            add_properties=(GroupByItemProperty.ROLE_ONLY,),
+        )
+
+    @cached_property
+    @override
+    def required_role_class(self) -> RoleEquivalenceClass:
+        return self.role_class
+
+    @cached_property
+    @override
+    def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
+        return FrozenOrderedSet((RoleClassLabel.get_instance(self.role_class),))

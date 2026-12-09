@@ -9,13 +9,11 @@ from metricflow_semantics.model.semantics.entity_join_validity import (
     EntityJoinValidator,
 )
 
-from metricflow_semantic_interfaces.protocols import Entity, SemanticModel
 from metricflow_semantic_interfaces.references import (
     EntityReference,
     SemanticModelElementReference,
     SemanticModelReference,
 )
-from metricflow_semantic_interfaces.type_enums import EntityType
 
 if TYPE_CHECKING:
     from metricflow_semantics.model.semantics.semantic_model_lookup import SemanticModelLookup
@@ -85,28 +83,16 @@ class SemanticModelJoinEvaluator:
                 has_validity_dimensions=left_semantic_model.has_validity_dimensions,
             ),
             right=EntityJoinEndpoint(
-                entity_type=self._right_entity_type_in_role(right_semantic_model, right_entity, right_role),
+                entity_type=(
+                    right_entity.type
+                    if right_role is None
+                    else self._semantic_model_lookup.role_lookup.entity_type_in_role(
+                        right_semantic_model.name, right_entity.name, right_role
+                    )
+                ),
                 has_validity_dimensions=right_semantic_model.has_validity_dimensions,
             ),
         )
-
-    @staticmethod
-    def _right_entity_type_in_role(
-        right_semantic_model: SemanticModel, right_entity: Entity, right_role: Optional[str]
-    ) -> EntityType:
-        """The type of the entity in the right model, given the role the model is restricted to."""
-        role_key = right_semantic_model.role_key
-        if right_role is None or role_key is None:
-            return right_entity.type
-        for role_key_entity in role_key.entities:
-            if role_key_entity.entity != right_entity.name:
-                continue
-            for role_type in role_key_entity.role_types:
-                if role_type.role == right_role:
-                    return role_type.type
-            if role_key_entity.type is not None:
-                return role_key_entity.type
-        return right_entity.type
 
     def is_valid_semantic_model_join(
         self,
