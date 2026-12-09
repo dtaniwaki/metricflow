@@ -23,6 +23,7 @@ from metricflow_semantics.query.group_by_item.filter_spec_resolution.filter_spec
 )
 from metricflow_semantics.specs.column_assoc import ColumnAssociationResolver
 from metricflow_semantics.specs.constant_property_spec import ConstantPropertySpec
+from metricflow_semantics.specs.dimension_spec import DimensionSpec
 from metricflow_semantics.specs.entity_spec import EntitySpec
 from metricflow_semantics.specs.instance_spec import InstanceSpec, LinkableInstanceSpec
 from metricflow_semantics.specs.linkable_spec_set import LinkableSpecSet
@@ -95,6 +96,7 @@ from metricflow.dataflow.nodes.offset_base_grain_by_custom_grain import OffsetBa
 from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
 from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
 from metricflow.dataflow.nodes.where_filter import WhereFilterNode
 from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -168,6 +170,7 @@ class DataflowPlanBuilder:
         self._cache = dataflow_plan_builder_cache or DataflowPlanBuilderCache()
         self._metric_evaluation_plan_formatter = MetricEvaluationPlanTableFormatter()
         self._query_helper = MetricQueryHelper(metric_lookup=semantic_manifest_lookup.metric_lookup)
+        self._role_bind_node_cache: Dict[Tuple[DataflowPlanNode, str], RoleBindNode] = {}
 
     def build_plan(
         self,
@@ -1064,6 +1067,30 @@ class DataflowPlanBuilder:
         ), "Non-additive dimension can only be a time dimension, if specified."
         return queried_time_dimension_spec
 
+    def _build_role_bind_nodes(self, roles: Sequence[str]) -> List[RoleBindNode]:
+        """Bind each source node of a semantic model that has a role key to each of the roles."""
+        role_bind_nodes: List[RoleBindNode] = []
+        for source_node in self._source_node_set.source_nodes_for_group_by_item_queries:
+            if not isinstance(source_node, ReadSqlSourceNode):
+                continue
+            semantic_model_reference = source_node.data_set.semantic_model_reference
+            if semantic_model_reference is None:
+                continue
+            semantic_model = self._semantic_model_lookup.get_by_reference(semantic_model_reference)
+            if semantic_model is None or semantic_model.role_key is None:
+                continue
+            key_dimension_spec = DimensionSpec(element_name=semantic_model.role_key.dimension, entity_links=())
+            for role in roles:
+                cache_key = (source_node, role)
+                role_bind_node = self._role_bind_node_cache.get(cache_key)
+                if role_bind_node is None:
+                    role_bind_node = RoleBindNode.create(
+                        parent_node=source_node, key_dimension_spec=key_dimension_spec, role=role
+                    )
+                    self._role_bind_node_cache[cache_key] = role_bind_node
+                role_bind_nodes.append(role_bind_node)
+        return role_bind_nodes
+
     def _find_source_node_recipe(
         self, find_source_node_recipe_input: FindSourceNodeRecipeInput
     ) -> Optional[SourceNodeRecipe]:
@@ -1115,6 +1142,18 @@ class DataflowPlanBuilder:
                 candidate_nodes_for_right_side_of_join += list(time_spine_nodes)
                 candidate_nodes_for_left_side_of_join += list(time_spine_nodes)
             default_join_type = SqlJoinType.FULL_OUTER
+
+        roles_to_bind = tuple(
+            dict.fromkeys(spec.role for spec in linkable_specs_to_satisfy_tuple if spec.role is not None)
+        )
+        if roles_to_bind:
+            role_bind_nodes = self._build_role_bind_nodes(roles_to_bind)
+            candidate_nodes_for_right_side_of_join += role_bind_nodes
+            if not simple_metric_input_specs:
+                # Any bound node can be the base since the others are joined onto it using the shared entities.
+                candidate_nodes_for_left_side_of_join += [
+                    role_bind_node for role_bind_node in role_bind_nodes if role_bind_node.role == roles_to_bind[0]
+                ]
 
         logger.debug(
             LazyFormat(

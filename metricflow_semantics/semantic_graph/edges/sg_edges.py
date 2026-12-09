@@ -4,9 +4,11 @@ import logging
 from functools import cached_property
 from typing import Optional
 
+from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_step import (
     AttributeRecipeStep,
 )
+from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel, RoleOnlyJoinLabel
 from metricflow_semantics.semantic_graph.model_id import SemanticModelId
 from metricflow_semantics.semantic_graph.sg_interfaces import SemanticGraphEdge, SemanticGraphNode
 from metricflow_semantics.toolkit.collections.ordered_set import FrozenOrderedSet, OrderedSet
@@ -196,3 +198,75 @@ class EntityAttributeEdge(SemanticGraphEdge):
     @override
     def recipe_step_to_append(self) -> AttributeRecipeStep:
         return self._recipe_step
+
+
+@fast_frozen_dataclass(order=False)
+class RoleOnlyJoinEdge(SemanticGraphEdge):
+    """Edge that joins a semantic model with a role key using the entity type that a role provides.
+
+    The edge is only valid when a role in the given equivalence class is bound to the queried item.
+    """
+
+    entity_link_name: str
+    # None if the model is the one that the path started from, so that no join is needed.
+    right_model_id: Optional[SemanticModelId]
+    declared_role: Optional[str]
+
+    @staticmethod
+    def create(  # noqa: D102
+        tail_node: SemanticGraphNode,
+        head_node: SemanticGraphNode,
+        entity_link_name: str,
+        right_model_id: Optional[SemanticModelId],
+        declared_role: Optional[str],
+    ) -> RoleOnlyJoinEdge:
+        return RoleOnlyJoinEdge(
+            tail_node=tail_node,
+            head_node=head_node,
+            entity_link_name=entity_link_name,
+            right_model_id=right_model_id,
+            declared_role=declared_role,
+        )
+
+    @cached_property
+    @override
+    def comparison_key(self) -> ComparisonKey:
+        return (
+            self.tail_node,
+            self.head_node,
+            self.entity_link_name,
+            self.right_model_id.model_name if self.right_model_id is not None else "",
+            self.declared_role is None,
+            self.declared_role or "",
+        )
+
+    @cached_property
+    @override
+    def inverse(self) -> RoleOnlyJoinEdge:
+        return RoleOnlyJoinEdge.create(
+            tail_node=self.tail_node,
+            head_node=self.head_node,
+            entity_link_name=self.entity_link_name,
+            right_model_id=self.right_model_id,
+            declared_role=self.declared_role,
+        )
+
+    @cached_property
+    @override
+    def recipe_step_to_append(self) -> AttributeRecipeStep:
+        return AttributeRecipeStep(
+            add_model_join=self.right_model_id,
+            add_entity_link=self.entity_link_name,
+            add_dunder_name_element=self.entity_link_name,
+            add_properties=(GroupByItemProperty.ROLE_ONLY,),
+        )
+
+    @cached_property
+    @override
+    def required_role_class_label(self) -> RoleClassLabel:
+        return RoleClassLabel.get_instance(self.declared_role)
+
+    @cached_property
+    @override
+    def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
+        return FrozenOrderedSet((RoleOnlyJoinLabel.get_instance(), self.required_role_class_label))

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
+
 from metricflow_semantic_interfaces.parsing.dir_to_model import (
     SemanticManifestBuildResult,
     parse_yaml_files_to_semantic_manifest,
@@ -705,3 +707,146 @@ def test_entity_identity_parsing() -> None:
     booking, guest = build_result.semantic_manifest.semantic_models[0].entities
     assert booking.entity is None
     assert guest.entity == "user"
+
+
+def test_role_key_parsing() -> None:
+    """Test parsing a role key with a default type and per-role type overrides."""
+    build_result = _parse_semantic_model_yaml(
+        """\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          entities:
+            - name: score
+              type: primary
+            - name: subject
+              type: foreign
+            - name: listing
+              type: foreign
+          dimensions:
+            - name: score_kind
+              type: categorical
+          role_key:
+            dimension: score_kind
+            entities:
+              - entity: subject
+                type: unique
+                role_types:
+                  - role: location
+                    type: primary
+              - entity: listing
+        """
+    )
+
+    assert not build_result.issues.has_blocking_issues
+    role_key = build_result.semantic_manifest.semantic_models[0].role_key
+    assert role_key is not None
+    assert role_key.dimension == "score_kind"
+    subject, listing = role_key.entities
+    assert subject.entity == "subject"
+    assert subject.type is EntityType.UNIQUE
+    assert [(override.role, override.type) for override in subject.role_types] == [("location", EntityType.PRIMARY)]
+    assert listing.entity == "listing"
+    assert listing.type is None
+    assert listing.role_types == []
+
+
+def test_semantic_model_without_role_key_parsing() -> None:
+    """Test that a semantic model without `role_key` has none."""
+    build_result = _parse_semantic_model_yaml(
+        """\
+        semantic_model:
+          name: listings
+          node_relation:
+            alias: listings
+            schema_name: some_schema
+        """
+    )
+
+    assert not build_result.issues.has_blocking_issues
+    assert build_result.semantic_manifest.semantic_models[0].role_key is None
+
+
+def test_role_key_without_dimension_parsing() -> None:
+    """Test that a role key without a dimension is rejected."""
+    build_result = _parse_semantic_model_yaml(
+        """\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          role_key:
+            entities: []
+        """
+    )
+
+    assert build_result.issues.has_blocking_issues
+
+
+def test_role_key_with_unknown_key_parsing() -> None:
+    """Test that unknown keys in a role key entity are rejected."""
+    build_result = _parse_semantic_model_yaml(
+        """\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          role_key:
+            dimension: score_kind
+            entities:
+              - entity: subject
+                rename: guest
+        """
+    )
+
+    assert build_result.issues.has_blocking_issues
+
+
+@pytest.mark.parametrize("role", ["a__b", "_a", "a_", "A", "", "a\\n"])
+def test_role_key_invalid_role_value_parsing(role: str) -> None:
+    """Test that the schema rejects role values that are not valid."""
+    build_result = _parse_semantic_model_yaml(
+        f"""\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          role_key:
+            dimension: score_kind
+            entities:
+              - entity: subject
+                role_types:
+                  - role: "{role}"
+                    type: primary
+        """
+    )
+
+    assert build_result.issues.has_blocking_issues
+
+
+@pytest.mark.parametrize("role", ["cleanliness", "role_3", "3"])
+def test_role_key_valid_role_value_parsing(role: str) -> None:
+    """Test that the schema accepts valid role values."""
+    build_result = _parse_semantic_model_yaml(
+        f"""\
+        semantic_model:
+          name: listing_scores
+          node_relation:
+            alias: listing_scores
+            schema_name: some_schema
+          role_key:
+            dimension: score_kind
+            entities:
+              - entity: subject
+                role_types:
+                  - role: "{role}"
+                    type: primary
+        """
+    )
+
+    assert not build_result.issues.has_blocking_issues

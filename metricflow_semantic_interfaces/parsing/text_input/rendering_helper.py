@@ -52,7 +52,9 @@ class ObjectBuilderJinjaRenderHelper:
         item_type = QueryItemType.DIMENSION
         allowed_methods = self._valid_method_mapping[item_type]
 
-        def _create(name: str, entity_path: Sequence[str] = ()) -> _RenderingClassForJinjaTemplate:
+        def _create(
+            name: str, entity_path: Sequence[str] = (), role: Optional[str] = None
+        ) -> _RenderingClassForJinjaTemplate:
             return _RenderingClassForJinjaTemplate(
                 description_processor=description_processor,
                 allowed_methods=allowed_methods,
@@ -64,6 +66,7 @@ class ObjectBuilderJinjaRenderHelper:
                     date_part_name=None,
                     group_by_for_metric_item=(),
                     descending=None,
+                    role=role,
                 ),
             )
 
@@ -81,6 +84,7 @@ class ObjectBuilderJinjaRenderHelper:
             entity_path: Sequence[str] = (),
             descending: Optional[bool] = None,
             date_part_name: Optional[str] = None,
+            role: Optional[str] = None,
         ) -> _RenderingClassForJinjaTemplate:
             return _RenderingClassForJinjaTemplate(
                 description_processor=description_processor,
@@ -93,6 +97,7 @@ class ObjectBuilderJinjaRenderHelper:
                     date_part_name=date_part_name,
                     group_by_for_metric_item=(),
                     descending=descending,
+                    role=role,
                 ),
             )
 
@@ -104,7 +109,9 @@ class ObjectBuilderJinjaRenderHelper:
         item_type = QueryItemType.ENTITY
         allowed_methods = self._valid_method_mapping[item_type]
 
-        def _create(entity_name: str, entity_path: Sequence[str] = ()) -> _RenderingClassForJinjaTemplate:
+        def _create(
+            entity_name: str, entity_path: Sequence[str] = (), role: Optional[str] = None
+        ) -> _RenderingClassForJinjaTemplate:
             return _RenderingClassForJinjaTemplate(
                 description_processor=description_processor,
                 allowed_methods=allowed_methods,
@@ -116,6 +123,7 @@ class ObjectBuilderJinjaRenderHelper:
                     date_part_name=None,
                     group_by_for_metric_item=(),
                     descending=None,
+                    role=role,
                 ),
             )
 
@@ -127,7 +135,9 @@ class ObjectBuilderJinjaRenderHelper:
         item_type = QueryItemType.METRIC
         allowed_methods = self._valid_method_mapping[item_type]
 
-        def _create(metric_name: str, group_by: Sequence[str] = ()) -> _RenderingClassForJinjaTemplate:
+        def _create(
+            metric_name: str, group_by: Sequence[str] = (), role: Optional[str] = None
+        ) -> _RenderingClassForJinjaTemplate:
             return _RenderingClassForJinjaTemplate(
                 description_processor=description_processor,
                 allowed_methods=allowed_methods,
@@ -139,6 +149,7 @@ class ObjectBuilderJinjaRenderHelper:
                     date_part_name=None,
                     group_by_for_metric_item=tuple(group_by),
                     descending=None,
+                    role=role,
                 ),
             )
 

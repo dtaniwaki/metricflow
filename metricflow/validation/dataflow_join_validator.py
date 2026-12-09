@@ -47,6 +47,7 @@ class JoinDataflowOutputValidator:
         on_entity_reference: EntityReference,
         right_node_is_aggregated_to_entity: bool = False,
         right_on_entity_reference: Optional[EntityReference] = None,
+        right_role: Optional[str] = None,
     ) -> bool:
         """Return true if the instance sets can be joined using the given entity.
 
@@ -85,4 +86,5 @@ class JoinDataflowOutputValidator:
                 ),
                 on_entity_reference=on_entity_reference,
                 right_on_entity_reference=right_on_entity_reference,
+                right_role=right_role,
             )

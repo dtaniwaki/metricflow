@@ -127,10 +127,17 @@ class LinkableInstanceSpec(InstanceSpec, ABC):
         return result
 
     @property
+    def role(self) -> Optional[str]:
+        """The role bound to this spec. Only dimension specs can have one."""
+        return None
+
+    @property
     def dunder_name(self) -> str:
         """Return the qualified name of this spec. e.g. "user_id__country"."""
         return StructuredLinkableSpecName(
-            entity_link_names=tuple(x.element_name for x in self.entity_links), element_name=self.element_name
+            entity_link_names=tuple(x.element_name for x in self.entity_links),
+            element_name=self.element_name,
+            role=self.role,
         ).dunder_name
 
     @property

@@ -83,6 +83,7 @@ class JinjaObjectParser:
                             date_part_name=description.date_part_name,
                             custom_granularity_names=custom_granularity_names,
                             descending=description.descending,
+                            role=description.role,
                         )
                     )
                 else:
@@ -91,6 +92,7 @@ class JinjaObjectParser:
                             dimension_name=description.item_name,
                             entity_path=description.entity_path,
                             descending=description.descending,
+                            role=description.role,
                         )
                     )
             elif item_type is QueryItemType.TIME_DIMENSION:
@@ -102,6 +104,7 @@ class JinjaObjectParser:
                         date_part_name=description.date_part_name,
                         custom_granularity_names=custom_granularity_names,
                         descending=description.descending,
+                        role=description.role,
                     )
                 )
             elif item_type is QueryItemType.ENTITY:

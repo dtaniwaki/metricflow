@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import textwrap
-from typing import Sequence
+from typing import Optional, Sequence
 
 import pytest
 
@@ -15,6 +15,7 @@ from metricflow_semantic_interfaces.validations.entity_identities import (
     EntityIdentityNamespaceRule,
     EntityRoleDeprecationRule,
 )
+from metricflow_semantic_interfaces.validations.role_keys import SemanticModelRoleKeyRule
 from metricflow_semantic_interfaces.validations.semantic_manifest_validator import SemanticManifestValidator
 from metricflow_semantic_interfaces.validations.validator_helpers import (
     SemanticManifestValidationException,
@@ -63,23 +64,250 @@ _BOOKINGS_YAML = textwrap.dedent(
     """
 )
 
+_LISTING_SCORES_YAML = textwrap.dedent(
+    """\
+    semantic_model:
+      name: listing_scores
+      node_relation:
+        schema_name: some_schema
+        alias: listing_scores
+      entities:
+        - name: score
+          type: primary
+        - name: subject
+          entity: user
+          type: foreign
+        - name: listing
+          type: foreign
+      dimensions:
+        - name: score_kind
+          type: categorical
+        - name: grade
+          type: categorical
+        - name: scored_at
+          type: time
+          type_params:
+            time_granularity: day
+        - name: valid_from
+          type: time
+          type_params:
+            time_granularity: day
+            validity_params:
+              is_start: true
+        - name: valid_to
+          type: time
+          type_params:
+            time_granularity: day
+            validity_params:
+              is_end: true
+    """
+)
 
-def _manifest(*yaml_documents: str) -> PydanticSemanticManifest:
+_LISTINGS_YAML = textwrap.dedent(
+    """\
+    semantic_model:
+      name: listings
+      node_relation:
+        schema_name: some_schema
+        alias: listings
+      entities:
+        - name: listing
+          type: primary
+    """
+)
+
+
+def _manifest(*yaml_documents: str, role_key_yaml: Optional[str] = None) -> PydanticSemanticManifest:
+    listing_scores_yaml = _LISTING_SCORES_YAML
+    if role_key_yaml is not None:
+        listing_scores_yaml += textwrap.indent(textwrap.dedent(role_key_yaml), "  ")
     files = [
         YamlConfigFile(filepath=f"file_{index}.yaml", contents=contents)
-        for index, contents in enumerate([_USERS_YAML, *yaml_documents])
+        for index, contents in enumerate([listing_scores_yaml, _LISTINGS_YAML, _USERS_YAML, *yaml_documents])
     ]
     return parse_yaml_files_to_validation_ready_semantic_manifest(
         [EXAMPLE_PROJECT_CONFIGURATION_YAML_CONFIG_FILE, *files]
     ).semantic_manifest
 
 
+def _role_key_manifest(role_key_yaml: str) -> PydanticSemanticManifest:
+    return _manifest(_BOOKINGS_YAML, role_key_yaml=role_key_yaml)
+
+
 def _validate(manifest: PydanticSemanticManifest, rule: SemanticManifestValidationRule) -> None:  # type: ignore[type-arg]
     SemanticManifestValidator[PydanticSemanticManifest]([rule]).checked_validations(manifest)
 
 
-def test_manifest_without_identities_valid() -> None:  # noqa: D103
-    _validate(_manifest(), EntityIdentityNamespaceRule[PydanticSemanticManifest]())
+def _validate_role_key(role_key_yaml: str) -> None:
+    _validate(_role_key_manifest(role_key_yaml), SemanticModelRoleKeyRule[PydanticSemanticManifest]())
+
+
+def test_role_key_valid() -> None:  # noqa: D103
+    _validate_role_key(
+        """\
+        role_key:
+          dimension: score_kind
+          entities:
+            - entity: subject
+              type: unique
+              role_types:
+                - {role: location, type: primary}
+                - {role: cleanliness_2, type: unique}
+            - entity: listing
+        """
+    )
+
+
+def test_manifest_without_declarations_valid() -> None:  # noqa: D103
+    manifest = _manifest()
+    _validate(manifest, SemanticModelRoleKeyRule[PydanticSemanticManifest]())
+    _validate(manifest, EntityIdentityNamespaceRule[PydanticSemanticManifest]())
+
+
+@pytest.mark.parametrize("role", ["a__b", "_a", "a_", "A", "", "a\n"])
+def test_role_key_invalid_role_values(role: str) -> None:  # noqa: D103
+    manifest = _role_key_manifest(
+        """\
+        role_key:
+          dimension: score_kind
+          entities:
+            - entity: subject
+              role_types:
+                - {role: placeholder, type: primary}
+        """
+    )
+    role_key = manifest.semantic_models[0].role_key
+    assert role_key is not None
+    role_key.entities[0].role_types[0].role = role
+    with pytest.raises(SemanticManifestValidationException, match="must be lowercase letters and digits"):
+        _validate(manifest, SemanticModelRoleKeyRule[PydanticSemanticManifest]())
+
+
+@pytest.mark.parametrize("role", ["cleanliness", "role_3", "3"])
+def test_role_key_valid_role_values(role: str) -> None:  # noqa: D103
+    _validate_role_key(
+        f"""\
+        role_key:
+          dimension: score_kind
+          entities:
+            - entity: subject
+              role_types:
+                - {{role: "{role}", type: primary}}
+        """
+    )
+
+
+@pytest.mark.parametrize(
+    ("role_key_yaml", "error_pattern"),
+    [
+        (
+            """\
+            role_key:
+              dimension: missing_dimension
+            """,
+            "The role key dimension `missing_dimension` of semantic model `listing_scores` is not a dimension",
+        ),
+        (
+            """\
+            role_key:
+              dimension: scored_at
+            """,
+            "The role key dimension `scored_at` of semantic model `listing_scores` must be categorical",
+        ),
+        (
+            """\
+            role_key:
+              dimension: valid_from
+            """,
+            "The role key dimension `valid_from` of semantic model `listing_scores` must be categorical",
+        ),
+        (
+            """\
+            role_key:
+              dimension: score_kind
+              entities:
+                - entity: missing_entity
+            """,
+            "lists entity `missing_entity`, which is not an entity of that semantic model",
+        ),
+        (
+            """\
+            role_key:
+              dimension: score_kind
+              entities:
+                - entity: subject
+                - entity: subject
+            """,
+            "lists entity `subject` more than once",
+        ),
+        (
+            """\
+            role_key:
+              dimension: score_kind
+              entities:
+                - entity: subject
+                  type: natural
+            """,
+            "role key type of entity `subject` in semantic model `listing_scores` cannot be natural",
+        ),
+        (
+            """\
+            role_key:
+              dimension: score_kind
+              entities:
+                - entity: subject
+                  role_types:
+                    - {role: location, type: natural}
+            """,
+            "The type for role `location` of entity `subject` in semantic model `listing_scores` cannot be natural",
+        ),
+        (
+            """\
+            role_key:
+              dimension: score_kind
+              entities:
+                - entity: subject
+                  role_types:
+                    - {role: location, type: primary}
+                    - {role: location, type: unique}
+            """,
+            "The role `location` of entity `subject` in semantic model `listing_scores` is declared more than once",
+        ),
+    ],
+)
+def test_role_key_violations(role_key_yaml: str, error_pattern: str) -> None:  # noqa: D103
+    with pytest.raises(SemanticManifestValidationException, match=error_pattern):
+        _validate_role_key(role_key_yaml)
+
+
+def test_role_key_validity_window_dimension_rejected() -> None:  # noqa: D103
+    manifest = _role_key_manifest(
+        """\
+        role_key:
+          dimension: valid_from
+        """
+    )
+    results = SemanticManifestValidator[PydanticSemanticManifest](
+        [SemanticModelRoleKeyRule[PydanticSemanticManifest]()]
+    ).validate_semantic_manifest(manifest)
+    messages = [issue.message for issue in results.errors]
+    assert any("cannot be part of a validity window" in message for message in messages)
+
+
+def test_same_role_for_different_entities_valid() -> None:  # noqa: D103
+    _validate_role_key(
+        """\
+        role_key:
+          dimension: score_kind
+          entities:
+            - entity: subject
+              role_types:
+                - {role: location, type: primary}
+            - entity: listing
+              role_types:
+                - {role: location, type: primary}
+        """
+    )
 
 
 def test_entity_identity_valid() -> None:  # noqa: D103

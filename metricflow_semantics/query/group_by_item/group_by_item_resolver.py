@@ -4,9 +4,11 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
 
+from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
 from metricflow_semantics.model.semantic_model_derivation import SemanticModelDerivation
-from metricflow_semantics.model.semantics.linkable_element_set_base import BaseGroupByItemSet
+from metricflow_semantics.model.semantics.linkable_element import LinkableElementType
+from metricflow_semantics.model.semantics.linkable_element_set_base import AnnotatedSpec, BaseGroupByItemSet
 from metricflow_semantics.naming.object_builder_scheme import ObjectBuilderNamingScheme
 from metricflow_semantics.query.group_by_item.candidate_push_down.push_down_visitor import (
     PushDownResult,
@@ -17,6 +19,10 @@ from metricflow_semantics.query.group_by_item.resolution_dag.dag import GroupByI
 from metricflow_semantics.query.group_by_item.resolution_dag.resolution_nodes.base_node import GroupByItemResolutionNode
 from metricflow_semantics.query.group_by_item.resolution_path import MetricFlowQueryResolutionPath
 from metricflow_semantics.query.issues.group_by_item_resolver.ambiguous_group_by_item import AmbiguousGroupByItemIssue
+from metricflow_semantics.query.issues.group_by_item_resolver.invalid_role import (
+    InvalidRoleIssue,
+    InvalidRoleReason,
+)
 from metricflow_semantics.query.issues.issues_base import (
     MetricFlowQueryResolutionIssueSet,
 )
@@ -38,6 +44,7 @@ from metricflow_semantics.toolkit.string_helpers import mf_indent
 from typing_extensions import override
 
 from metricflow_semantic_interfaces.call_parameter_sets import TimeDimensionCallParameterSet
+from metricflow_semantic_interfaces.enum_extension import assert_values_exhausted
 from metricflow_semantic_interfaces.naming.keywords import METRIC_TIME_ELEMENT_NAME
 from metricflow_semantic_interfaces.references import SemanticModelReference, TimeDimensionReference
 from metricflow_semantic_interfaces.type_enums import TimeGranularity
@@ -81,8 +88,8 @@ class AvailableGroupByItemsResolution:
     issue_set: MetricFlowQueryResolutionIssueSet
 
 
-# Cache key type for resolve_available_items: (resolution_node_id, tuple of pattern_ids)
-_AvailableItemsCacheKey = Tuple[int, Tuple[int, ...]]
+# Cache key type for resolve_available_items: (resolution_node_id, tuple of pattern_ids, role)
+_AvailableItemsCacheKey = Tuple[int, Tuple[int, ...], Optional[str]]
 
 
 class GroupByItemResolver:
@@ -110,14 +117,14 @@ class GroupByItemResolver:
         For queries, if the pattern matches to a spec for the same element at different grains, the spec with the finest
         common grain is returned, unless the spec is metric_time, in which case the default grain is returned.
         """
-        push_down_visitor = _PushDownGroupByItemCandidatesVisitor(
-            manifest_lookup=self._manifest_lookup,
-            source_spec_patterns=(spec_pattern, NoGroupByMetricPattern()),
-            group_by_item_resolver=self,
+        role = spec_pattern.role
+        push_down_result = self._push_down(
+            resolution_node=self._resolution_dag.sink_node,
+            source_spec_patterns=(spec_pattern.without_role(), NoGroupByMetricPattern()),
             suggestion_generator=suggestion_generator,
+            filter_location=None,
+            role=role,
         )
-
-        push_down_result: PushDownResult = self._resolution_dag.sink_node.accept(push_down_visitor)
 
         if push_down_result.candidate_set.num_candidates == 0:
             return GroupByItemResolution(
@@ -155,10 +162,11 @@ class GroupByItemResolver:
                 ),
             )
 
-        return GroupByItemResolution(
-            spec=push_down_result.candidate_set.specs[0],
-            linkable_element_set=push_down_result.candidate_set.linkable_element_set,
-            issue_set=push_down_result.issue_set,
+        return self._resolution_for_single_candidate(
+            push_down_result=push_down_result,
+            role=role,
+            suggestion_generator=suggestion_generator,
+            resolution_node=self._resolution_dag.sink_node,
         )
 
     def resolve_matching_item_for_filters(
@@ -182,15 +190,14 @@ class GroupByItemResolver:
             candidate_filters=QueryItemSuggestionGenerator.FILTER_ITEM_CANDIDATE_FILTERS,
         )
 
-        push_down_visitor = _PushDownGroupByItemCandidatesVisitor(
-            manifest_lookup=self._manifest_lookup,
-            source_spec_patterns=(spec_pattern,),
-            group_by_item_resolver=self,
+        role = spec_pattern.role
+        push_down_result = self._push_down(
+            resolution_node=resolution_node,
+            source_spec_patterns=(spec_pattern.without_role(),),
             suggestion_generator=suggestion_generator,
             filter_location=filter_location,
+            role=role,
         )
-
-        push_down_result: PushDownResult = resolution_node.accept(push_down_visitor)
 
         for candidate_filter in (
             # Default pattern must come first to avoid removing default grain options prematurely.
@@ -220,16 +227,116 @@ class GroupByItemResolver:
                 ),
             )
 
+        return self._resolution_for_single_candidate(
+            push_down_result=push_down_result,
+            role=role,
+            suggestion_generator=suggestion_generator,
+            resolution_node=resolution_node,
+        )
+
+    def _push_down(
+        self,
+        resolution_node: GroupByItemResolutionNode,
+        source_spec_patterns: Sequence[SpecPattern],
+        suggestion_generator: Optional[QueryItemSuggestionGenerator],
+        filter_location: Optional[WhereFilterLocation],
+        role: Optional[str],
+    ) -> PushDownResult:
+        """Push the candidates matching the patterns to the given node.
+
+        With a role, the items that accept one are the only candidates so that an item with the same name from a
+        semantic model without a role key does not make the match ambiguous. If none of them match, the items that
+        do not accept a role are considered so that the issue can say why the role can't be bound.
+        """
+        push_down_result: Optional[PushDownResult] = None
+        for roleable_only in (True, False) if role is not None else (False,):
+            push_down_result = resolution_node.accept(
+                _PushDownGroupByItemCandidatesVisitor(
+                    manifest_lookup=self._manifest_lookup,
+                    source_spec_patterns=source_spec_patterns,
+                    group_by_item_resolver=self,
+                    suggestion_generator=suggestion_generator,
+                    filter_location=filter_location,
+                    role=role,
+                    roleable_only=roleable_only,
+                )
+            )
+            if push_down_result.candidate_set.num_candidates > 0:
+                break
+        assert push_down_result is not None
+        return push_down_result
+
+    def _resolution_for_single_candidate(
+        self,
+        push_down_result: PushDownResult,
+        role: Optional[str],
+        suggestion_generator: Optional[QueryItemSuggestionGenerator],
+        resolution_node: GroupByItemResolutionNode,
+    ) -> GroupByItemResolution:
+        """Return the resolution for a push-down result with exactly one candidate, binding the role if there is one."""
+        candidate_set = push_down_result.candidate_set
+        if role is None:
+            return GroupByItemResolution(
+                spec=candidate_set.specs[0],
+                linkable_element_set=candidate_set.linkable_element_set,
+                issue_set=push_down_result.issue_set,
+            )
+
+        annotated_spec = candidate_set.linkable_element_set.annotated_specs[0]
+        invalid_role_reason = self._invalid_role_reason(annotated_spec)
+        if invalid_role_reason is not None:
+            input_suggestions: Sequence[str] = ()
+            if suggestion_generator is not None:
+                input_suggestions = suggestion_generator.input_suggestions(
+                    self.resolve_available_items(
+                        resolution_node=resolution_node,
+                        source_spec_patterns=suggestion_generator.candidate_filters,
+                        role=role,
+                    ).specs
+                )
+            return GroupByItemResolution(
+                spec=None,
+                linkable_element_set=GroupByItemSet(),
+                issue_set=push_down_result.issue_set.add_issue(
+                    InvalidRoleIssue.create(
+                        reason=invalid_role_reason,
+                        role=role,
+                        query_resolution_path=MetricFlowQueryResolutionPath.from_path_item(
+                            self._resolution_dag.sink_node
+                        ),
+                        input_suggestions=input_suggestions,
+                    )
+                ),
+            )
+
+        role_bound_annotated_spec = annotated_spec.with_role(role)
         return GroupByItemResolution(
-            spec=push_down_result.candidate_set.specs[0],
-            linkable_element_set=push_down_result.candidate_set.linkable_element_set,
+            spec=role_bound_annotated_spec.spec,
+            linkable_element_set=GroupByItemSet(annotated_specs=(role_bound_annotated_spec,)),
             issue_set=push_down_result.issue_set,
         )
+
+    @staticmethod
+    def _invalid_role_reason(annotated_spec: AnnotatedSpec) -> Optional[InvalidRoleReason]:
+        element_type = annotated_spec.element_type
+        if element_type is LinkableElementType.ENTITY:
+            return InvalidRoleReason.ENTITY
+        elif element_type is LinkableElementType.METRIC:
+            return InvalidRoleReason.GROUP_BY_METRIC
+        elif element_type is LinkableElementType.DIMENSION or element_type is LinkableElementType.TIME_DIMENSION:
+            if GroupByItemProperty.METRIC_TIME in annotated_spec.property_set:
+                return InvalidRoleReason.METRIC_TIME
+            if annotated_spec.role_key is None:
+                return InvalidRoleReason.NOT_ROLEABLE
+            return None
+        else:
+            assert_values_exhausted(element_type)
 
     def resolve_available_items(
         self,
         resolution_node: Optional[GroupByItemResolutionNode] = None,
         source_spec_patterns: Sequence[SpecPattern] = (),
+        role: Optional[str] = None,
     ) -> AvailableGroupByItemsResolution:
         """Return all available group-by-items at a given node.
 
@@ -238,12 +345,14 @@ class GroupByItemResolver:
 
         Results are cached to avoid repeated expensive DAG traversals when called multiple times
         with the same arguments during a single query resolution.
+
+        If a role is given, the result contains the items that accept a role, with the role bound.
         """
         if resolution_node is None:
             resolution_node = self._resolution_dag.sink_node
 
         # Create cache key from node id and pattern ids
-        cache_key: _AvailableItemsCacheKey = (id(resolution_node), tuple(id(p) for p in source_spec_patterns))
+        cache_key: _AvailableItemsCacheKey = (id(resolution_node), tuple(id(p) for p in source_spec_patterns), role)
         cache_result = self._available_items_cache.get(cache_key)
         if cache_result:
             return cache_result.value
@@ -253,12 +362,23 @@ class GroupByItemResolver:
             source_spec_patterns=source_spec_patterns,
             group_by_item_resolver=self,
             suggestion_generator=None,
+            role=role,
+            roleable_only=role is not None,
         )
 
         push_down_result: PushDownResult = resolution_node.accept(push_down_visitor)
 
+        specs: Tuple[LinkableInstanceSpec, ...]
+        if role is None:
+            specs = tuple(push_down_result.candidate_set.specs)
+        else:
+            specs = tuple(
+                annotated_spec.with_role(role).spec
+                for annotated_spec in push_down_result.candidate_set.linkable_element_set.annotated_specs
+                if annotated_spec.role_key is not None
+            )
         result = AvailableGroupByItemsResolution(
-            specs=tuple(push_down_result.candidate_set.specs),
+            specs=specs,
             issue_set=push_down_result.issue_set,
         )
 

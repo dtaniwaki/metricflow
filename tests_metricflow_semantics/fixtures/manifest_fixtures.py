@@ -27,6 +27,7 @@ from metricflow_semantics.test_helpers.semantic_manifest_yamls.scd_manifest impo
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_00_minimal_manifest import SG_00_MINIMAL_MANIFEST
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_02_single_join import SG_02_SINGLE_JOIN
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_05_derived_metric import SG_05_DERIVED_METRIC_MANIFEST
+from metricflow_semantics.test_helpers.semantic_manifest_yamls.sg_06_role_key import SG_06_ROLE_KEY
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.simple_manifest import SIMPLE_MANIFEST_ANCHOR
 from metricflow_semantics.test_helpers.semantic_manifest_yamls.simple_multi_hop_join_manifest import (
     SIMPLE_MULTI_HOP_JOIN_MANIFEST_ANCHOR,
@@ -170,3 +171,15 @@ def sg_02_single_join_manifest(template_mapping: Dict[str, str]) -> PydanticSema
 @pytest.fixture(scope="session")
 def sg_05_derived_metric_manifest(template_mapping: Dict[str, str]) -> PydanticSemanticManifest:  # noqa: D103
     return mf_load_manifest_from_yaml_directory(SG_05_DERIVED_METRIC_MANIFEST.directory, template_mapping)
+
+
+@pytest.fixture(scope="session")
+def sg_06_role_key_manifest(template_mapping: Dict[str, str]) -> PydanticSemanticManifest:  # noqa: D103
+    return mf_load_manifest_from_yaml_directory(SG_06_ROLE_KEY.directory, template_mapping)
+
+
+@pytest.fixture(scope="session")
+def sg_06_role_key_manifest_lookup(  # noqa: D103
+    sg_06_role_key_manifest: PydanticSemanticManifest,
+) -> SemanticManifestLookup:
+    return SemanticManifestLookup(sg_06_role_key_manifest)

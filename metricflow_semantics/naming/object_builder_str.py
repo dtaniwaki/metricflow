@@ -60,6 +60,7 @@ class ObjectBuilderNameConverter:
         group_by: Sequence[EntityReference],
         time_granularity_name: Optional[str],
         date_part: Optional[DatePart],
+        role: Optional[str] = None,
     ) -> str:
         """Return the parameters that should go in the initializer.
 
@@ -81,6 +82,8 @@ class ObjectBuilderNameConverter:
             initializer_parameters.append(f"entity_path={repr(entity_link_names[:-1])}")
         if group_by:
             initializer_parameters.append(f"group_by={[group_by_ref.element_name for group_by_ref in group_by]}")
+        if role is not None:
+            initializer_parameters.append(f"role={repr(role)}")
 
         return ", ".join(initializer_parameters)
 
@@ -108,6 +111,7 @@ class ObjectBuilderNameConverter:
                     group_by=(),
                     time_granularity_name=None,
                     date_part=None,
+                    role=dimension_spec.role,
                 )
                 names_to_return.append(f"Dimension({initializer_parameter_str})")
 
@@ -118,6 +122,7 @@ class ObjectBuilderNameConverter:
                     group_by=(),
                     time_granularity_name=time_dimension_spec.time_granularity_name,
                     date_part=time_dimension_spec.date_part,
+                    role=time_dimension_spec.role,
                 )
                 names_to_return.append(f"TimeDimension({initializer_parameter_str})")
 
@@ -152,6 +157,7 @@ class ObjectBuilderNameConverter:
             group_by=(),
             time_granularity_name=None,
             date_part=None,
+            role=parameter_set.role,
         )
         return f"Dimension({initializer_parameter_str})"
 
@@ -165,5 +171,6 @@ class ObjectBuilderNameConverter:
             group_by=(),
             time_granularity_name=None,
             date_part=None,
+            role=parameter_set.role,
         )
         return f"TimeDimension({initializer_parameter_str})"

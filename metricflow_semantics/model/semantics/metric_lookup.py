@@ -13,7 +13,7 @@ from metricflow_semantics.errors.error_classes import (
 )
 from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.model.semantics.element_filter import GroupByItemSetFilter
-from metricflow_semantics.model.semantics.linkable_element_set_base import BaseGroupByItemSet
+from metricflow_semantics.model.semantics.linkable_element_set_base import AnnotatedSpec, BaseGroupByItemSet
 from metricflow_semantics.model.semantics.linkable_spec_resolver import (
     GroupByItemSetResolver,
 )
@@ -153,6 +153,30 @@ class MetricLookup:
                 if annotated_spec.element_name in set_filter.element_name_allowlist
             )
         )
+
+    def get_role_only_group_by_items(
+        self,
+        metric_references: Iterable[MetricReference] = (),
+        set_filter: GroupByItemSetFilter = DEFAULT_COMMON_SET_FILTER,
+    ) -> BaseGroupByItemSet:
+        """Gets the group-by items common to all inputs that can only be queried with a role.
+
+        The result has one set of items for each class of role values.
+        """
+        role_lookup = self._manifest_object_lookup.role_lookup
+        if len(role_lookup.model_names_with_role_key) == 0:
+            return GroupByItemSet()
+
+        role_only_items: dict[str, AnnotatedSpec] = {}
+        for role_class in role_lookup.equivalence_classes:
+            role_set = self.get_common_group_by_items(
+                metric_references=metric_references,
+                set_filter=set_filter.with_role_class(role_class),
+            )
+            for annotated_spec in role_set.annotated_specs:
+                if GroupByItemProperty.ROLE_ONLY in annotated_spec.property_set:
+                    role_only_items.setdefault(annotated_spec.spec.dunder_name, annotated_spec)
+        return GroupByItemSet.create_from_mapping(role_only_items)
 
     def get_metrics(self, metric_references: Iterable[MetricReference]) -> Sequence[Metric]:  # noqa: D102
         return tuple(self.get_metric(metric_reference) for metric_reference in metric_references)

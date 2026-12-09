@@ -37,6 +37,10 @@ class DunderNamingScheme(QueryItemNamingScheme):
     def input_str(self, instance_spec: InstanceSpec) -> Optional[str]:
         spec_set = group_spec_by_type(instance_spec)
 
+        for linkable_spec in spec_set.linkable_specs:
+            if linkable_spec.role is not None:
+                return None
+
         for time_dimension_spec in spec_set.time_dimension_specs:
             # From existing comment in StructuredLinkableSpecName:
             #
@@ -129,6 +133,8 @@ class _DunderNameTransform(InstanceSpecSetTransform[Sequence[str]]):
                     "This indicates internal misconfiguration."
                 )
                 items.append(time_dimension_spec.time_granularity.name)
+            if time_dimension_spec.role is not None:
+                items.append(time_dimension_spec.role)
             names_to_return.append(DUNDER.join(items))
 
         for other_group_by_item_specs in (
@@ -137,6 +143,8 @@ class _DunderNameTransform(InstanceSpecSetTransform[Sequence[str]]):
             items = list(entity_link.element_name for entity_link in other_group_by_item_specs.entity_links) + [
                 other_group_by_item_specs.element_name
             ]
+            if other_group_by_item_specs.role is not None:
+                items.append(other_group_by_item_specs.role)
             names_to_return.append(DUNDER.join(items))
 
         return sorted(names_to_return)

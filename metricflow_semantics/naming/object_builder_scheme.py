@@ -20,6 +20,7 @@ from metricflow_semantics.specs.patterns.typed_patterns import DimensionPattern,
 from typing_extensions import override
 
 from metricflow_semantic_interfaces.call_parameter_sets import ParseJinjaObjectException
+from metricflow_semantic_interfaces.errors import InvalidQuerySyntax as InterfaceInvalidQuerySyntax
 from metricflow_semantic_interfaces.parsing.where_filter.jinja_object_parser import JinjaObjectParser, QueryItemLocation
 from metricflow_semantic_interfaces.references import EntityReference
 
@@ -47,7 +48,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
         ):
             raise InvalidQuerySyntax(
                 f"The specified input {repr(input_str)} does not match the input described by the object builder "
-                f"pattern."
+                f"pattern." + self._invalid_syntax_reason(input_str, semantic_manifest_lookup, query_item_location)
             )
         try:
             call_parameter_sets = JinjaObjectParser.parse_call_parameter_sets(
@@ -78,6 +79,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
                         ParameterSetField.DATE_PART,
                     ),
                     descending=dimension_call_parameter_set.descending,
+                    role=dimension_call_parameter_set.role,
                 )
             )
 
@@ -93,6 +95,7 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
                         date_part=time_dimension_call_parameter_set.date_part,
                     ),
                     descending=time_dimension_call_parameter_set.descending,
+                    role=time_dimension_call_parameter_set.role,
                 )
             )
 
@@ -157,6 +160,22 @@ class ObjectBuilderNamingScheme(QueryItemNamingScheme):
             return return_value
         except ParseJinjaObjectException:
             return False
+
+    @staticmethod
+    def _invalid_syntax_reason(
+        input_str: str, semantic_manifest_lookup: SemanticManifestLookup, query_item_location: QueryItemLocation
+    ) -> str:
+        """Returns the reason the input has invalid syntax as a sentence that starts with a space, if there is one."""
+        try:
+            JinjaObjectParser.parse_call_parameter_sets(
+                where_sql_template="{{ " + input_str + " }}",
+                custom_granularity_names=semantic_manifest_lookup.semantic_model_lookup.custom_granularity_names,
+                query_item_location=query_item_location,
+            )
+        except ParseJinjaObjectException as e:
+            if isinstance(e.__cause__, InterfaceInvalidQuerySyntax):
+                return f" {e.__cause__}"
+        return ""
 
     @override
     def __repr__(self) -> str:

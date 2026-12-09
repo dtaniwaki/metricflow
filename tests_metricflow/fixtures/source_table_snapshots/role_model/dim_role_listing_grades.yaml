@@ -1,0 +1,10 @@
+table_snapshot:
+  table_name: dim_role_listing_grades
+  column_definitions:
+    - name: listing_id
+      type: STRING
+    - name: grade
+      type: STRING
+  rows:
+    - ["l1", "G1"]
+    - ["l2", "G2"]

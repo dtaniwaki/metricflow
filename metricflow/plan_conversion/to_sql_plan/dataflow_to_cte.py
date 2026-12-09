@@ -32,6 +32,7 @@ from metricflow.dataflow.nodes.offset_base_grain_by_custom_grain import OffsetBa
 from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
 from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
 from metricflow.dataflow.nodes.where_filter import WhereFilterNode
 from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -209,6 +210,12 @@ class DataflowNodeToSqlCteVisitor(DataflowNodeToSqlSubqueryVisitor):
     def visit_where_constraint_node(self, node: WhereFilterNode) -> SqlDataSet:
         return self._default_handler(
             node=node, node_to_select_subquery_function=super().visit_where_constraint_node, use_column_orderer=False
+        )
+
+    @override
+    def visit_role_bind_node(self, node: RoleBindNode) -> SqlDataSet:
+        return self._default_handler(
+            node=node, node_to_select_subquery_function=super().visit_role_bind_node, use_column_orderer=False
         )
 
     @override

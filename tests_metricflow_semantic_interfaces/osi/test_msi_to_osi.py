@@ -25,6 +25,7 @@ from metricflow_semantic_interfaces.implementations.metric import (
     PydanticMetricTimeWindow,
     PydanticMetricTypeParams,
 )
+from metricflow_semantic_interfaces.implementations.role_key import PydanticRoleKey, PydanticRoleKeyEntity
 from metricflow_semantic_interfaces.implementations.semantic_model import (
     PydanticNodeRelation,
     PydanticSemanticModel,
@@ -971,6 +972,21 @@ class TestConverterIssues:  # noqa: D101
         assert len(result.issues) == 1
         assert result.issues[0].issue_type == ConverterIssueType.NATURAL_ENTITY_DROPPED
         assert result.issues[0].element_name == "user"
+
+    def test_role_key_emits_issue(self) -> None:  # noqa: D102
+        sm = semantic_model_with_guaranteed_meta(
+            name="listing_scores",
+            entities=[_entity("subject", entity_type=EntityType.FOREIGN, expr="subject_id")],
+            dimensions=[_dimension("score_kind")],
+        )
+        sm.role_key = PydanticRoleKey(
+            dimension="score_kind", entities=[PydanticRoleKeyEntity(entity="subject", type=EntityType.UNIQUE)]
+        )
+        result = MSIToOSIConverter().convert(_manifest(semantic_models=[sm]))
+
+        assert [(issue.issue_type, issue.element_name) for issue in result.issues] == [
+            (ConverterIssueType.ROLE_KEY_DROPPED, "listing_scores")
+        ]
 
     def test_entity_identity_emits_issue(self) -> None:  # noqa: D102
         guest = _entity("guest", entity_type=EntityType.FOREIGN, expr="guest_user_id")

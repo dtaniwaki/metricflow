@@ -11,6 +11,7 @@ from metricflow_semantics.dag.sequential_id import SequentialIdGenerator
 from metricflow_semantics.errors.error_classes import MetricFlowInternalError, SemanticManifestConfigurationError
 from metricflow_semantics.filters.time_constraint import TimeRangeConstraint
 from metricflow_semantics.instances import (
+    DimensionInstance,
     GroupByMetricInstance,
     InstanceSet,
     InstanceSetTransform,
@@ -88,6 +89,7 @@ from metricflow.dataflow.nodes.offset_base_grain_by_custom_grain import OffsetBa
 from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
 from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
 from metricflow.dataflow.nodes.where_filter import WhereFilterNode
 from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -136,13 +138,16 @@ from metricflow.sql.sql_table_node import SqlTableNode
 from metricflow_semantic_interfaces.enum_extension import assert_values_exhausted
 from metricflow_semantic_interfaces.implementations.time_spine import PydanticTimeSpineCustomGranularityColumn
 from metricflow_semantic_interfaces.references import (
+    EntityReference,
     MetricModelReference,
     SemanticModelElementReference,
+    SemanticModelReference,
     TimeDimensionReference,
 )
 from metricflow_semantic_interfaces.type_enums import (
     AggregationType,
     ConversionCalculationType,
+    EntityType,
     MetricType,
     PeriodAggregation,
 )
@@ -1035,6 +1040,126 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
             return string_expressions[0]
         else:
             return SqlLogicalExpression.create(operator=SqlLogicalOperator.AND, args=string_expressions)
+
+    def _entity_prefixes_unique_in_role(
+        self, semantic_model_reference: SemanticModelReference, role: str
+    ) -> Tuple[EntityReference, ...]:
+        """Return the entities that are not linkable as declared, but are while the semantic model is bound to the role."""
+        semantic_model = self._semantic_model_lookup.get_by_reference(semantic_model_reference)
+        if semantic_model is None:
+            return ()
+        role_lookup = self._manifest_object_lookup.role_lookup
+        linkable_types = (EntityType.PRIMARY, EntityType.UNIQUE, EntityType.NATURAL)
+        return tuple(
+            entity.reference
+            for entity in semantic_model.entities
+            if entity.type not in linkable_types
+            and role_lookup.role_context_entity_type(semantic_model.name, entity.name, role) in linkable_types
+        )
+
+    def visit_role_bind_node(self, node: RoleBindNode) -> SqlDataSet:
+        """Keep the rows where the key dimension equals the role, and add the role to the other dimensions.
+
+        The key dimension is not in the output as it always equals the role.
+        """
+        parent_data_set = self.get_output_data_set(node.parent_node)
+        parent_alias = self._next_unique_table_alias()
+        parent_instance_set = parent_data_set.instance_set
+
+        key_instances = [
+            instance for instance in parent_instance_set.dimension_instances if instance.spec == node.key_dimension_spec
+        ]
+        if len(key_instances) != 1:
+            raise MetricFlowInternalError(
+                LazyFormat(
+                    "Expected exactly one instance for the role key dimension.",
+                    key_dimension_spec=node.key_dimension_spec,
+                    key_instances=key_instances,
+                )
+            )
+
+        role_dimension_instances = tuple(
+            instance
+            for instance in parent_instance_set.dimension_instances
+            if instance.spec.element_name != node.key_dimension_spec.element_name
+        )
+        entity_prefixes_in_role = self._entity_prefixes_unique_in_role(
+            key_instances[0].defined_from[0].semantic_model_reference, node.role
+        )
+
+        dimension_pairs: List[Tuple[DimensionInstance, DimensionInstance]] = []
+        for dimension_instance in role_dimension_instances:
+            new_specs = [dimension_instance.spec.with_role(node.role)]
+            if len(dimension_instance.spec.entity_links) == 0:
+                new_specs.extend(
+                    dimension_instance.spec.with_entity_prefix(entity_prefix).with_role(node.role)
+                    for entity_prefix in entity_prefixes_in_role
+                )
+            dimension_pairs.extend(
+                (
+                    dimension_instance,
+                    dimension_instance.with_new_spec(
+                        new_spec=new_spec, column_association_resolver=self._column_association_resolver
+                    ),
+                )
+                for new_spec in new_specs
+            )
+
+        time_dimension_pairs: List[Tuple[TimeDimensionInstance, TimeDimensionInstance]] = []
+        for time_dimension_instance in parent_instance_set.time_dimension_instances:
+            new_time_specs = [time_dimension_instance.spec.with_role(node.role)]
+            if len(time_dimension_instance.spec.entity_links) == 0:
+                new_time_specs.extend(
+                    time_dimension_instance.spec.with_entity_prefix(entity_prefix).with_role(node.role)
+                    for entity_prefix in entity_prefixes_in_role
+                )
+            time_dimension_pairs.extend(
+                (
+                    time_dimension_instance,
+                    time_dimension_instance.with_new_spec(
+                        new_spec=new_spec, column_association_resolver=self._column_association_resolver
+                    ),
+                )
+                for new_spec in new_time_specs
+            )
+        output_instance_set = InstanceSet(
+            dimension_instances=tuple(output_instance for _, output_instance in dimension_pairs),
+            time_dimension_instances=tuple(output_instance for _, output_instance in time_dimension_pairs),
+            entity_instances=parent_instance_set.entity_instances,
+        )
+
+        instance_pairs: List[Tuple[MdoInstance, MdoInstance]] = [
+            *dimension_pairs,
+            *time_dimension_pairs,
+            *((instance, instance) for instance in parent_instance_set.entity_instances),
+        ]
+        select_columns = tuple(
+            SqlSelectColumn(
+                expr=SqlColumnReferenceExpression.from_column_reference(
+                    table_alias=parent_alias, column_name=input_instance.associated_column.column_name
+                ),
+                column_alias=output_instance.associated_column.column_name,
+            )
+            for input_instance, output_instance in instance_pairs
+        )
+
+        where_expr = SqlComparisonExpression.create(
+            left_expr=SqlColumnReferenceExpression.from_column_reference(
+                table_alias=parent_alias, column_name=key_instances[0].associated_column.column_name
+            ),
+            comparison=SqlComparison.EQUALS,
+            right_expr=SqlStringLiteralExpression.create(node.role),
+        )
+        return SqlDataSet(
+            instance_set=output_instance_set,
+            sql_select_node=SqlSelectStatementNode.create(
+                description=node.description,
+                select_columns=select_columns,
+                from_source=parent_data_set.checked_sql_select_node,
+                from_source_alias=parent_alias,
+                where=where_expr,
+            ),
+        )
 
     def visit_combine_aggregated_outputs_node(self, node: CombineAggregatedOutputsNode) -> SqlDataSet:
         """Join aggregated output datasets together to return a single dataset containing all metrics/simple-metric inputs.

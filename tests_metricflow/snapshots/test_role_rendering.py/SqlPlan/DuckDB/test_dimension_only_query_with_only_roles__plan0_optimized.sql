@@ -1,0 +1,44 @@
+test_name: test_dimension_only_query_with_only_roles
+test_filename: test_role_rendering.py
+sql_engine: DuckDB
+---
+-- Join Standard Outputs
+-- Select: ['listing__grade__cleanliness', 'listing__grade__location']
+-- Select: ['listing__grade__cleanliness', 'listing__grade__location']
+-- Write to DataTable
+WITH rss_36015_cte AS (
+  -- Read Elements From Semantic Model 'listing_scores_source'
+  SELECT
+    score_kind
+    , grade
+    , listing_id AS listing
+  FROM ***************************.fct_role_listing_scores listing_scores_source_src_36000
+)
+
+SELECT
+  subq_11.listing__grade__cleanliness AS listing__grade__cleanliness
+  , subq_14.grade__location AS listing__grade__location
+FROM (
+  -- Read From CTE For node_id=rss_36015
+  -- Bind Role: cleanliness
+  SELECT
+    grade AS listing__grade__cleanliness
+    , listing
+  FROM rss_36015_cte
+  WHERE score_kind = 'cleanliness'
+) subq_11
+LEFT OUTER JOIN (
+  -- Read From CTE For node_id=rss_36015
+  -- Bind Role: location
+  -- Select: ['grade__location', 'listing']
+  SELECT
+    listing
+    , grade AS grade__location
+  FROM rss_36015_cte
+  WHERE score_kind = 'location'
+) subq_14
+ON
+  subq_11.listing = subq_14.listing
+GROUP BY
+  subq_11.listing__grade__cleanliness
+  , subq_14.grade__location

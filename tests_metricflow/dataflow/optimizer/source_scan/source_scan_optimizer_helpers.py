@@ -31,6 +31,7 @@ from metricflow.dataflow.nodes.offset_base_grain_by_custom_grain import OffsetBa
 from metricflow.dataflow.nodes.offset_custom_granularity import OffsetCustomGranularityNode
 from metricflow.dataflow.nodes.order_by_limit import OrderByLimitNode
 from metricflow.dataflow.nodes.read_sql_source import ReadSqlSourceNode
+from metricflow.dataflow.nodes.role_bind import RoleBindNode
 from metricflow.dataflow.nodes.semi_additive_join import SemiAdditiveJoinNode
 from metricflow.dataflow.nodes.where_filter import WhereFilterNode
 from metricflow.dataflow.nodes.window_reaggregation_node import WindowReaggregationNode
@@ -128,6 +129,9 @@ class _ReadSqlSourceNodeCounter(DataflowPlanNodeVisitor[int]):
         return self._sum_parents(node)
 
     def visit_where_constraint_node(self, node: WhereFilterNode) -> int:  # noqa: D102
+        return self._sum_parents(node)
+
+    def visit_role_bind_node(self, node: RoleBindNode) -> int:  # noqa: D102
         return self._sum_parents(node)
 
     def visit_write_to_result_data_table_node(self, node: WriteToResultDataTableNode) -> int:  # noqa: D102

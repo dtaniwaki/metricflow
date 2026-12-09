@@ -1,0 +1,20 @@
+table_snapshot:
+  table_name: fct_role_listing_scores
+  column_definitions:
+    - name: scored_at
+      type: TIME
+    - name: score_id
+      type: STRING
+    - name: subject_user_id
+      type: STRING
+    - name: listing_id
+      type: STRING
+    - name: score_kind
+      type: STRING
+    - name: grade
+      type: STRING
+  rows:
+    - ["2020-01-01", "s1", "u1", "l1", "cleanliness", "A"]
+    - ["2020-01-03", "s2", "u2", "l2", "cleanliness", "C"]
+    - ["2020-01-02", "s3", "u1", "l1", "location", "B"]
+    - ["2020-02-05", "s4", "u3", null, "location", "D"]

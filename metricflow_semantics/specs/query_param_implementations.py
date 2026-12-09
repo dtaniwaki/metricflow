@@ -27,6 +27,7 @@ from metricflow_semantics.specs.patterns.entity_link_pattern import (
 from metricflow_semantics.specs.patterns.typed_patterns import TimeDimensionPattern
 from typing_extensions import override
 
+from metricflow_semantic_interfaces.naming.role import check_role_value
 from metricflow_semantic_interfaces.protocols import ProtocolHint
 from metricflow_semantic_interfaces.references import EntityReference
 from metricflow_semantic_interfaces.type_enums.date_part import DatePart
@@ -43,6 +44,11 @@ class TimeDimensionParameter(ProtocolHint[TimeDimensionQueryParameter]):
     grain: Optional[str] = None
     date_part: Optional[DatePart] = None
     alias: Optional[str] = None
+    role: Optional[str] = None
+
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.role is not None:
+            check_role_value(self.role)
 
     def query_resolver_input(  # noqa: D102
         self,
@@ -59,12 +65,14 @@ class TimeDimensionParameter(ProtocolHint[TimeDimensionQueryParameter]):
             spec_pattern=EntityLinkPattern(
                 SpecPatternParameterSet.from_parameters(
                     fields_to_compare=TimeDimensionPattern.get_fields_to_compare(
-                        time_granularity_name=self.grain, date_part=self.date_part
+                        time_granularity_name=self.grain,
+                        date_part=self.date_part,
                     ),
                     element_name=name_structure.element_name,
                     entity_links=tuple(EntityReference(link_name) for link_name in name_structure.entity_link_names),
                     time_granularity_name=self.grain,
                     date_part=self.date_part,
+                    role=self.role,
                 )
             ),
             alias=self.alias,
@@ -72,7 +80,9 @@ class TimeDimensionParameter(ProtocolHint[TimeDimensionQueryParameter]):
 
     def with_alias(self, alias: Optional[str]) -> TimeDimensionParameter:
         """Returns a new TimeDimensionParameter with the alias replaced."""
-        return TimeDimensionParameter(name=self.name, grain=self.grain, date_part=self.date_part, alias=alias)
+        return TimeDimensionParameter(
+            name=self.name, grain=self.grain, date_part=self.date_part, alias=alias, role=self.role
+        )
 
 
 @dataclass(frozen=True)
@@ -84,10 +94,15 @@ class DimensionOrEntityParameter(ProtocolHint[DimensionOrEntityQueryParameter]):
 
     name: str
     alias: Optional[str] = None
+    role: Optional[str] = None
 
     @override
     def _implements_protocol(self) -> DimensionOrEntityQueryParameter:
         return self
+
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.role is not None:
+            check_role_value(self.role)
 
     def query_resolver_input(self, semantic_manifest_lookup: SemanticManifestLookup) -> ResolverInputForGroupByItem:
         """Produces resolver input from a query parameter representing a dimension or entity.
@@ -118,6 +133,7 @@ class DimensionOrEntityParameter(ProtocolHint[DimensionOrEntityQueryParameter]):
                     entity_links=tuple(EntityReference(link_name) for link_name in name_structure.entity_link_names),
                     time_granularity_name=None,
                     date_part=None,
+                    role=self.role,
                 )
             ),
             alias=self.alias,
@@ -125,7 +141,7 @@ class DimensionOrEntityParameter(ProtocolHint[DimensionOrEntityQueryParameter]):
 
     def with_alias(self, alias: Optional[str]) -> DimensionOrEntityParameter:
         """Returns a new DimensionOrEntityParameter with the alias replaced."""
-        return DimensionOrEntityParameter(name=self.name, alias=alias)
+        return DimensionOrEntityParameter(name=self.name, alias=alias, role=self.role)
 
 
 @dataclass(frozen=True)

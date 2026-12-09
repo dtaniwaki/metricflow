@@ -56,6 +56,8 @@ class AttributeRecipeStep(HasDisplayedProperty, Comparable):
     set_date_part_access: Optional[DatePart] = None
     # Some edges prevent access of date part attributes (e.g. cumulative metrics)
     set_deny_date_part: Optional[bool] = None
+    # The dimension whose values select the role of the semantic model that the attribute belongs to.
+    set_role_key: Optional[str] = None
 
     @override
     @property
@@ -70,6 +72,7 @@ class AttributeRecipeStep(HasDisplayedProperty, Comparable):
             self.set_time_grain_access,
             self.set_date_part_access.to_int() if self.set_date_part_access is not None else None,
             self.set_deny_date_part,
+            self.set_role_key,
         )
 
     @override
@@ -97,6 +100,8 @@ class AttributeRecipeStep(HasDisplayedProperty, Comparable):
             properties.append(DisplayedProperty("set_date_part", self.set_date_part_access.name))
         if self.set_deny_date_part is not None:
             properties.append(DisplayedProperty("set_deny_date_part", self.set_deny_date_part))
+        if self.set_role_key is not None:
+            properties.append(DisplayedProperty("set_role_key", self.set_role_key))
         return tuple(properties)
 
 
