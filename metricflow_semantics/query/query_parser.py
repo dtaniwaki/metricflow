@@ -85,8 +85,9 @@ class MetricFlowQueryParser:
         where_filter_pattern_factory: WhereFilterPatternFactory = DefaultWhereFilterPatternFactory(),
     ) -> None:
         self._manifest_lookup = semantic_manifest_lookup
-        self._metric_naming_schemes = (MetricNamingScheme(), ObjectBuilderNamingScheme())
-        self._group_by_item_naming_schemes = (ObjectBuilderNamingScheme(), DunderNamingScheme())
+        self._object_builder_scheme = ObjectBuilderNamingScheme()
+        self._metric_naming_schemes = (MetricNamingScheme(), self._object_builder_scheme)
+        self._group_by_item_naming_schemes = (self._object_builder_scheme, DunderNamingScheme())
         self._where_filter_pattern_factory = where_filter_pattern_factory
         self._time_period_adjuster = DateutilTimePeriodAdjuster()
 
@@ -448,6 +449,9 @@ class MetricFlowQueryParser:
                         issue_set=MetricFlowQueryResolutionIssueSet.from_issue(
                             StringInputParsingIssue.from_parameters(
                                 input_str=metric_name,
+                                reason=self._object_builder_scheme.invalid_syntax_reason(
+                                    metric_name, semantic_manifest_lookup=self._manifest_lookup
+                                ),
                             )
                         ),
                     )
@@ -483,6 +487,9 @@ class MetricFlowQueryParser:
                         issue_set=MetricFlowQueryResolutionIssueSet.from_issue(
                             StringInputParsingIssue.from_parameters(
                                 input_str=group_by_name,
+                                reason=self._object_builder_scheme.invalid_syntax_reason(
+                                    group_by_name, semantic_manifest_lookup=self._manifest_lookup
+                                ),
                             )
                         ),
                     )

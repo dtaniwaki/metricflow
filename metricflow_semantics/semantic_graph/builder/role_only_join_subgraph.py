@@ -7,7 +7,7 @@ from metricflow_semantics.semantic_graph.builder.categorical_dimension_subgraph 
 )
 from metricflow_semantics.semantic_graph.builder.subgraph_generator import SemanticSubgraphGenerator
 from metricflow_semantics.semantic_graph.builder.time_dimension_subgraph import TimeDimensionSubgraphGenerator
-from metricflow_semantics.semantic_graph.edges.sg_edges import RoleOnlyJoinEdge
+from metricflow_semantics.semantic_graph.edges.sg_edges import RoleOnlyJoinEdge, RoleOnlyLocalEntityEdge
 from metricflow_semantics.semantic_graph.lookups.join_lookup import SemanticModelJoinLookup
 from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import ManifestObjectLookup
 from metricflow_semantics.semantic_graph.lookups.model_object_lookup import ModelObjectLookup
@@ -65,7 +65,7 @@ class RoleOnlyJoinSubgraphGenerator(SemanticSubgraphGenerator):
                                 head_node=role_joined_model_node,
                                 entity_link_name=descriptor.entity_name,
                                 right_model_id=right_model_id,
-                                declared_role=descriptor.role_class.declared_role,
+                                role_class=descriptor.role_class,
                             )
                         )
 
@@ -75,12 +75,11 @@ class RoleOnlyJoinSubgraphGenerator(SemanticSubgraphGenerator):
             for role_class, entity_names in role_class_to_entity_names.items():
                 for entity_name in entity_names:
                     edge_list.append(
-                        RoleOnlyJoinEdge.create(
+                        RoleOnlyLocalEntityEdge.create(
                             tail_node=left_local_model_node,
                             head_node=RoleJoinedModelNode.get_instance(left_model_id),
                             entity_link_name=entity_name,
-                            right_model_id=None,
-                            declared_role=role_class.declared_role,
+                            role_class=role_class,
                         )
                     )
 

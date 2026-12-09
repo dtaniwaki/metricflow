@@ -22,6 +22,7 @@ from metricflow_semantics.instances import (
     group_instances_by_type,
 )
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
+from metricflow_semantics.model.semantics.entity_join_validity import EntityJoinValidator
 from metricflow_semantics.specs.column_assoc import ColumnAssociationResolver
 from metricflow_semantics.specs.entity_spec import EntitySpec
 from metricflow_semantics.specs.group_by_metric_spec import GroupByMetricSpec
@@ -147,7 +148,6 @@ from metricflow_semantic_interfaces.references import (
 from metricflow_semantic_interfaces.type_enums import (
     AggregationType,
     ConversionCalculationType,
-    EntityType,
     MetricType,
     PeriodAggregation,
 )
@@ -1049,12 +1049,12 @@ class DataflowNodeToSqlSubqueryVisitor(DataflowPlanNodeVisitor[SqlDataSet]):
         if semantic_model is None:
             return ()
         role_lookup = self._manifest_object_lookup.role_lookup
-        linkable_types = (EntityType.PRIMARY, EntityType.UNIQUE, EntityType.NATURAL)
+        linkable_types = EntityJoinValidator.valid_right_entity_types()
         return tuple(
             entity.reference
             for entity in semantic_model.entities
             if entity.type not in linkable_types
-            and role_lookup.role_context_entity_type(semantic_model.name, entity.name, role) in linkable_types
+            and role_lookup.entity_type_in_role(semantic_model.name, entity.name, role) in linkable_types
         )
 
     def visit_role_bind_node(self, node: RoleBindNode) -> SqlDataSet:

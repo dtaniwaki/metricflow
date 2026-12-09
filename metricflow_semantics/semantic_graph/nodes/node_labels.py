@@ -118,15 +118,3 @@ class KeyAttributeLabel(MetricFlowGraphLabel, Singleton):
     @classmethod
     def get_instance(cls) -> KeyAttributeLabel:  # noqa: D102
         return cls._get_instance()
-
-
-@fast_frozen_dataclass(order=False)
-class RoleJoinedModelLabel(MetricFlowGraphLabel, Singleton):
-    """Label for nodes that represent a semantic model joined with the entity type that a role provides.
-
-    See `RoleJoinedModelNode`.
-    """
-
-    @classmethod
-    def get_instance(cls) -> RoleJoinedModelLabel:  # noqa: D102
-        return cls._get_instance()

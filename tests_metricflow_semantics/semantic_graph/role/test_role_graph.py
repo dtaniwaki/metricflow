@@ -1,21 +1,21 @@
 from __future__ import annotations
 
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 import pytest
 from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
 from metricflow_semantics.model.semantics.element_filter import GroupByItemSetFilter
 from metricflow_semantics.model.semantics.linkable_element_set_base import AnnotatedSpec
-from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
+from metricflow_semantics.model.semantics.role_lookup import UNDECLARED_ROLE_CLASS, RoleEquivalenceClass
 from metricflow_semantics.semantic_graph.builder.graph_builder import SemanticGraphBuilder
-from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel, RoleOnlyJoinLabel
+from metricflow_semantics.semantic_graph.edges.edge_labels import RoleClassLabel
 from metricflow_semantics.semantic_graph.lookups.manifest_object_lookup import ManifestObjectLookup
 from metricflow_semantics.semantic_graph.nodes.node_labels import (
     GroupByAttributeLabel,
-    RoleJoinedModelLabel,
     TimeDimensionLabel,
 )
+from metricflow_semantics.semantic_graph.sg_interfaces import SemanticGraph, SemanticGraphNode
 
 from metricflow_semantic_interfaces.protocols import SemanticManifest
 from metricflow_semantic_interfaces.references import MetricReference
@@ -27,12 +27,20 @@ def _annotated_specs_by_name(
     declared_role: Optional[str] = None,
     with_role_class: bool = False,
 ) -> Mapping[str, AnnotatedSpec]:
-    role_class = RoleEquivalenceClass(declared_role=declared_role) if with_role_class else None
+    role_class = None
+    if with_role_class:
+        role_class = (
+            UNDECLARED_ROLE_CLASS if declared_role is None else RoleEquivalenceClass.for_declared_role(declared_role)
+        )
     group_by_item_set = lookup.metric_lookup.get_common_group_by_items(
         metric_references=(MetricReference(metric_name),),
         set_filter=GroupByItemSetFilter.create(role_class=role_class),
     )
     return {annotated_spec.spec.dunder_name: annotated_spec for annotated_spec in group_by_item_set.annotated_specs}
+
+
+def _role_joined_model_nodes(semantic_graph: SemanticGraph) -> Sequence[SemanticGraphNode]:
+    return [node for node in semantic_graph.nodes if node.node_descriptor.node_name.startswith("RoleJoinedModel(")]
 
 
 def test_dimension_and_time_dimension_are_roleable(sg_06_role_key_manifest_lookup: SemanticManifestLookup) -> None:
@@ -119,7 +127,7 @@ def test_role_key_dimension_is_not_roleable(sg_06_role_key_manifest_lookup: Sema
 def test_role_only_join_ends_at_the_model(sg_06_role_key_manifest: SemanticManifest) -> None:
     """Nothing can be joined after the model that is joined using the role's entity types."""
     semantic_graph = SemanticGraphBuilder(ManifestObjectLookup(sg_06_role_key_manifest)).build()
-    role_joined_model_nodes = semantic_graph.nodes_with_labels(RoleJoinedModelLabel.get_instance())
+    role_joined_model_nodes = _role_joined_model_nodes(semantic_graph)
 
     assert {node.node_descriptor.node_name for node in role_joined_model_nodes} == {
         "RoleJoinedModel(listing_scores_source)",
@@ -140,14 +148,13 @@ def test_only_role_only_edges_lead_to_the_role_joined_model_node(  # noqa: D103
 ) -> None:
     semantic_graph = SemanticGraphBuilder(ManifestObjectLookup(sg_06_role_key_manifest)).build()
 
-    for role_joined_model_node in semantic_graph.nodes_with_labels(RoleJoinedModelLabel.get_instance()):
+    for role_joined_model_node in _role_joined_model_nodes(semantic_graph):
         incoming_edges = semantic_graph.edges_with_head_node(role_joined_model_node)
         assert len(incoming_edges) > 0
         for edge in incoming_edges:
-            assert RoleOnlyJoinLabel.get_instance() in edge.labels
             assert (
-                RoleClassLabel.get_instance(None) in edge.labels
-                or RoleClassLabel.get_instance("special") in edge.labels
+                RoleClassLabel.get_instance(UNDECLARED_ROLE_CLASS) in edge.labels
+                or RoleClassLabel.get_instance(RoleEquivalenceClass.for_declared_role("special")) in edge.labels
             )
 
 

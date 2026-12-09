@@ -1,0 +1,153 @@
+# Manifest for a semantic model with a role key where a role makes a join invalid that is valid as declared. Reviews
+# are joined to bookings on the unique listing entity, but inside the `blocked` role the entity is foreign.
+---
+semantic_model:
+  name: bookings_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: bookings_source
+
+  defaults:
+    agg_time_dimension: booking_time
+
+  entities:
+    - name: booking
+      type: primary
+    - name: listing
+      type: foreign
+
+  measures:
+    - name: booking_count
+      expr: "1"
+      agg: sum
+
+  dimensions:
+    - name: booking_time
+      type: time
+      type_params:
+        time_granularity: day
+
+---
+semantic_model:
+  name: listing_reviews_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: listing_reviews_source
+
+  defaults:
+    agg_time_dimension: reviewed_at
+
+  entities:
+    - name: review
+      type: primary
+    - name: listing
+      type: unique
+    - name: reviewer
+      type: foreign
+
+  measures:
+    - name: review_count
+      expr: "1"
+      agg: sum
+
+  dimensions:
+    - name: review_kind
+      type: categorical
+    - name: review_text
+      type: categorical
+    - name: reviewed_at
+      type: time
+      type_params:
+        time_granularity: day
+
+  role_key:
+    dimension: review_kind
+    entities:
+      - entity: listing
+        role_types:
+          - role: blocked
+            type: foreign
+
+---
+semantic_model:
+  name: listings_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: listings_source
+
+  entities:
+    - name: listing
+      type: primary
+    - name: owner
+      type: foreign
+
+  dimensions:
+    - name: country
+      type: categorical
+
+---
+semantic_model:
+  name: owner_reviews_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: owner_reviews_source
+
+  entities:
+    - name: owner_review
+      type: primary
+    - name: owner
+      type: unique
+
+  dimensions:
+    - name: owner_review_kind
+      type: categorical
+    - name: owner_review_text
+      type: categorical
+
+  role_key:
+    dimension: owner_review_kind
+    entities:
+      - entity: owner
+        role_types:
+          - role: blocked
+            type: foreign
+
+---
+semantic_model:
+  name: reviewers_source
+
+  node_relation:
+    schema_name: $source_schema
+    alias: reviewers_source
+
+  entities:
+    - name: reviewer
+      type: primary
+
+  dimensions:
+    - name: reviewer_kind
+      type: categorical
+    - name: reviewer_name
+      type: categorical
+
+  role_key:
+    dimension: reviewer_kind
+    entities: []
+
+---
+metric:
+  name: bookings
+  type: simple
+  type_params:
+    measure: booking_count
+
+---
+metric:
+  name: reviews_recorded
+  type: simple
+  type_params:
+    measure: review_count

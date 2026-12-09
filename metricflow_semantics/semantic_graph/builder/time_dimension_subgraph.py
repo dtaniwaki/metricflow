@@ -4,7 +4,6 @@ import logging
 from collections.abc import Mapping
 from functools import cached_property
 
-from metricflow_semantics.model.linkable_element_property import GroupByItemProperty
 from metricflow_semantics.semantic_graph.attribute_resolution.attribute_recipe_step import (
     AttributeRecipeStep,
 )
@@ -78,7 +77,6 @@ class TimeDimensionSubgraphGenerator(SemanticSubgraphGenerator):
                     head_node=time_dimension_node,
                     recipe_update=AttributeRecipeStep(
                         set_source_time_grain=time_grain,
-                        add_properties=(GroupByItemProperty.ROLEABLE,) if role_key_dimension is not None else None,
                         set_role_key=role_key_dimension,
                     ),
                 )

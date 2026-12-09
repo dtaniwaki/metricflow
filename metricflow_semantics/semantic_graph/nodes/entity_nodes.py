@@ -17,7 +17,6 @@ from metricflow_semantics.semantic_graph.nodes.node_labels import (
     LocalModelLabel,
     MetricLabel,
     MetricTimeLabel,
-    RoleJoinedModelLabel,
     SimpleMetricLabel,
     TimeClusterLabel,
     TimeDimensionLabel,
@@ -225,11 +224,11 @@ class RoleJoinedModelNode(SemanticGraphNode, Singleton):
     @cached_property
     @override
     def labels(self) -> OrderedSet[MetricFlowGraphLabel]:
-        return FrozenOrderedSet((RoleJoinedModelLabel.get_instance(),))
+        return FrozenOrderedSet()
 
     @override
     def add_to_typed_collection(self, typed_collection: SemanticGraphNodeTypedCollection) -> None:
-        typed_collection.role_joined_model_nodes.add(self)
+        pass
 
 
 @fast_frozen_dataclass(order=False)

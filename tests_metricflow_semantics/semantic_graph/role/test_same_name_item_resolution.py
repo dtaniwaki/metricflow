@@ -6,7 +6,7 @@ from metricflow_semantics.model.linkable_element_property import GroupByItemProp
 from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
 from metricflow_semantics.model.semantics.element_filter import GroupByItemSetFilter
 from metricflow_semantics.model.semantics.linkable_element_set_base import AnnotatedSpec
-from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
+from metricflow_semantics.model.semantics.role_lookup import UNDECLARED_ROLE_CLASS
 
 from metricflow_semantic_interfaces.protocols import SemanticManifest
 from metricflow_semantic_interfaces.references import MetricReference
@@ -37,7 +37,7 @@ def test_roled_resolution_uses_the_model_that_declares_the_role_key(role_manifes
     """The unroled model with the same name must not make the roled item ambiguous."""
     annotated_spec = _annotated_specs_by_name(
         role_manifest,
-        GroupByItemSetFilter.create(role_class=RoleEquivalenceClass(declared_role=None), roleable_only=True),
+        GroupByItemSetFilter.create(role_class=UNDECLARED_ROLE_CLASS, roleable_only=True),
     )[_SAME_NAME]
 
     assert annotated_spec.origin_semantic_model_names == ("listing_scores_source",)
@@ -49,7 +49,7 @@ def test_roled_resolution_uses_the_model_that_declares_the_role_key(role_manifes
 def test_roleable_only_excludes_the_role_key_dimension(role_manifest: SemanticManifest) -> None:  # noqa: D103
     annotated_specs = _annotated_specs_by_name(
         role_manifest,
-        GroupByItemSetFilter.create(role_class=RoleEquivalenceClass(declared_role=None), roleable_only=True),
+        GroupByItemSetFilter.create(role_class=UNDECLARED_ROLE_CLASS, roleable_only=True),
     )
 
     assert "listing__score_kind" not in annotated_specs

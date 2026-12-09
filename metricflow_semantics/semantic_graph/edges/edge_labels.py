@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import logging
 from functools import cached_property
-from typing import Optional
 
+from metricflow_semantics.model.semantics.role_lookup import RoleEquivalenceClass
 from metricflow_semantics.toolkit.dataclass_helpers import fast_frozen_dataclass
 from metricflow_semantics.toolkit.mf_graph.comparable import ComparisonKey
 from metricflow_semantics.toolkit.mf_graph.graph_labeling import MetricFlowGraphLabel
@@ -70,31 +70,16 @@ class DenyVisibleAttributesLabel(MetricFlowGraphLabel, Singleton):
 
 
 @fast_frozen_dataclass(order=False)
-class RoleOnlyJoinLabel(MetricFlowGraphLabel, Singleton):
-    """Label for edges that join a semantic model using the entity type that a role provides.
-
-    A path with such an edge is only valid for a query that binds a role to the item.
-    """
-
-    @classmethod
-    def get_instance(cls) -> RoleOnlyJoinLabel:  # noqa: D102
-        return cls._get_instance()
-
-
-@fast_frozen_dataclass(order=False)
 class RoleClassLabel(MetricFlowGraphLabel, Singleton):
-    """Label for edges that are only valid for the role values in one equivalence class.
+    """Label for edges that are only valid for the role values in one equivalence class."""
 
-    `declared_role = None` is the class of all values that have no declared override.
-    """
-
-    declared_role: Optional[str]
+    role_class: RoleEquivalenceClass
 
     @classmethod
-    def get_instance(cls, declared_role: Optional[str]) -> RoleClassLabel:  # noqa: D102
-        return cls._get_instance(declared_role=declared_role)
+    def get_instance(cls, role_class: RoleEquivalenceClass) -> RoleClassLabel:  # noqa: D102
+        return cls._get_instance(role_class=role_class)
 
     @cached_property
     @override
     def comparison_key(self) -> ComparisonKey:
-        return (self.declared_role is None, self.declared_role or "")
+        return self.role_class.sort_key
