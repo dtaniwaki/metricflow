@@ -28,7 +28,23 @@ class Entity(Protocol):
 
     @property
     @abstractmethod
-    def role(self) -> Optional[str]:  # noqa: D102
+    def role(self) -> Optional[str]:
+        """Deprecated and unused. Use `entity` to give an entity a name that differs from its identity."""
+        pass
+
+    @property
+    @abstractmethod
+    def entity(self) -> Optional[str]:
+        """The identity of this entity, which decides which entities it joins to.
+
+        Entities with the same identity join to each other. When absent, the identity is the entity's name.
+        """
+        pass
+
+    @property
+    @abstractmethod
+    def identity(self) -> str:
+        """The identity of this entity: `entity` if set, otherwise `name`."""
         pass
 
     @property

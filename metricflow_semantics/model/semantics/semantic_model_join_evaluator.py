@@ -49,16 +49,25 @@ class SemanticModelJoinEvaluator:
         left_semantic_model_reference: SemanticModelReference,
         right_semantic_model_reference: SemanticModelReference,
         on_entity_reference: EntityReference,
+        right_on_entity_reference: Optional[EntityReference] = None,
     ) -> Optional[EntityJoinType]:
-        """Get valid join type used to join semantic models on given entity, if exists."""
+        """Get valid join type used to join semantic models on given entity, if exists.
+
+        `right_on_entity_reference` is the entity in the right model when its name differs from the one on the left.
+        """
         left_entity = self._semantic_model_lookup.get_entity_in_semantic_model(
             SemanticModelElementReference.create_from_references(left_semantic_model_reference, on_entity_reference)
         )
 
         right_entity = self._semantic_model_lookup.get_entity_in_semantic_model(
-            SemanticModelElementReference.create_from_references(right_semantic_model_reference, on_entity_reference)
+            SemanticModelElementReference.create_from_references(
+                right_semantic_model_reference,
+                right_on_entity_reference if right_on_entity_reference is not None else on_entity_reference,
+            )
         )
         if left_entity is None or right_entity is None:
+            return None
+        if left_entity.identity != right_entity.identity:
             return None
 
         left_semantic_model = self._semantic_model_lookup.get_by_reference(left_semantic_model_reference)
@@ -82,6 +91,7 @@ class SemanticModelJoinEvaluator:
         left_semantic_model_reference: SemanticModelReference,
         right_semantic_model_reference: SemanticModelReference,
         on_entity_reference: EntityReference,
+        right_on_entity_reference: Optional[EntityReference] = None,
     ) -> bool:
         """Return true if we should allow a join with the given parameters to resolve a query."""
         return (
@@ -89,6 +99,7 @@ class SemanticModelJoinEvaluator:
                 left_semantic_model_reference=left_semantic_model_reference,
                 right_semantic_model_reference=right_semantic_model_reference,
                 on_entity_reference=on_entity_reference,
+                right_on_entity_reference=right_on_entity_reference,
             )
             is not None
         )

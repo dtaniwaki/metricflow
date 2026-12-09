@@ -972,6 +972,16 @@ class TestConverterIssues:  # noqa: D101
         assert result.issues[0].issue_type == ConverterIssueType.NATURAL_ENTITY_DROPPED
         assert result.issues[0].element_name == "user"
 
+    def test_entity_identity_emits_issue(self) -> None:  # noqa: D102
+        guest = _entity("guest", entity_type=EntityType.FOREIGN, expr="guest_user_id")
+        guest.entity = "user"
+        sm = semantic_model_with_guaranteed_meta(name="bookings", entities=[guest, _entity("booking", expr="id")])
+        result = MSIToOSIConverter().convert(_manifest(semantic_models=[sm]))
+
+        assert [(issue.issue_type, issue.element_name) for issue in result.issues] == [
+            (ConverterIssueType.ENTITY_IDENTITY_DROPPED, "guest")
+        ]
+
     def test_cumulative_metric_emits_issue(self) -> None:  # noqa: D102
         sm = semantic_model_with_guaranteed_meta(
             name="orders",

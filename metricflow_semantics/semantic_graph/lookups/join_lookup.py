@@ -26,6 +26,7 @@ class JoinModelOnRightDescriptor:
     """How to join one semantic model onto another, using a specific entity and join type."""
 
     entity_name: str
+    right_entity_name: str
     join_type: EntityJoinType
 
 
@@ -35,8 +36,7 @@ class SemanticModelJoinLookup:
     @override
     def __init__(self, manifest_object_lookup: ManifestObjectLookup) -> None:
         self._model_id_to_lookup = manifest_object_lookup.model_id_to_lookup
-        self._entity_name_to_model_lookups = manifest_object_lookup.entity_name_to_model_lookups
-        self._entity_name_to_model_ids = manifest_object_lookup.entity_name_to_model_ids
+        self._entity_identity_to_model_ids = manifest_object_lookup.entity_identity_to_model_ids
 
     @cached_property
     def valid_join_to_entity_types(self) -> OrderedSet[EntityType]:
@@ -66,29 +66,31 @@ class SemanticModelJoinLookup:
         for entity in left_model_lookup.semantic_model.entities:
             left_entity_name = entity.name
             left_entity_type = entity.type
-            other_model_lookups_with_same_entity_name = self._entity_name_to_model_ids[left_entity_name]
-            for right_model_id in other_model_lookups_with_same_entity_name:
+            left_identity = entity.identity
+            for right_model_id in self._entity_identity_to_model_ids[left_identity]:
                 right_model_lookup = self._model_id_to_lookup[right_model_id]
-                right_entity_type = right_model_lookup.entity_lookup.entity_name_to_type[left_entity_name]
                 right_model_has_validity_dimension = self._model_id_to_has_validity_dimensions[right_model_id]
+                for right_entity_name in right_model_lookup.entity_lookup.entity_identity_to_names[left_identity]:
+                    right_entity_type = right_model_lookup.entity_lookup.entity_name_to_type[right_entity_name]
 
-                join_type = EntityJoinValidator.evaluate(
-                    left=EntityJoinEndpoint(
-                        entity_type=left_entity_type,
-                        has_validity_dimensions=left_model_has_validity_dimensions,
-                    ),
-                    right=EntityJoinEndpoint(
-                        entity_type=right_entity_type,
-                        has_validity_dimensions=right_model_has_validity_dimension,
-                    ),
-                )
-                if join_type is None:
-                    continue
-
-                right_model_id_to_join_descriptors[right_model_id].add(
-                    JoinModelOnRightDescriptor(
-                        entity_name=left_entity_name,
-                        join_type=join_type,
+                    join_type = EntityJoinValidator.evaluate(
+                        left=EntityJoinEndpoint(
+                            entity_type=left_entity_type,
+                            has_validity_dimensions=left_model_has_validity_dimensions,
+                        ),
+                        right=EntityJoinEndpoint(
+                            entity_type=right_entity_type,
+                            has_validity_dimensions=right_model_has_validity_dimension,
+                        ),
                     )
-                )
+                    if join_type is None:
+                        continue
+
+                    right_model_id_to_join_descriptors[right_model_id].add(
+                        JoinModelOnRightDescriptor(
+                            entity_name=left_entity_name,
+                            right_entity_name=right_entity_name,
+                            join_type=join_type,
+                        )
+                    )
         return right_model_id_to_join_descriptors
