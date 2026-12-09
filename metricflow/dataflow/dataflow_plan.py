@@ -30,7 +30,9 @@ NodeSelfT = TypeVar("NodeSelfT", bound="DataflowPlanNode")
 class RoleBinding:
     """The role value that a node's output is bound to, and the dimension that selects it."""
 
+    # Name of the dimension in the bound node that holds the role value.
     key_dimension_name: str
+    # The role value the node's output is restricted to.
     role: str
 
 
@@ -47,6 +49,11 @@ class DataflowPlanNode(DagNode["DataflowPlanNode"], Visitable, ABC):
     def _input_semantic_model(self) -> Optional[SemanticModelReference]:
         """Return the semantic model serving as direct input for this node, if one exists."""
         return None
+
+    @property
+    def input_semantic_model(self) -> Optional[SemanticModelReference]:
+        """Return the semantic model serving as direct input for this node, if one exists."""
+        return self._input_semantic_model
 
     @property
     def role_binding(self) -> Optional[RoleBinding]:

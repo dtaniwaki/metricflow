@@ -118,7 +118,18 @@ def test_dimension_only_with_two_roles(engine: MetricFlowEngine) -> None:  # noq
         metric_names=(),
     )
 
-    assert rows == {("A", "B"), ("C", None)}
+    assert rows == {("A", "B"), ("C", None), (None, "D")}
+
+
+def test_dimension_only_with_two_roles_does_not_depend_on_order(engine: MetricFlowEngine) -> None:  # noqa: D103
+    rows = _rows(
+        engine,
+        (_LOCATION, _CLEANLINESS),
+        ("listing__grade__location", "listing__grade__cleanliness"),
+        metric_names=(),
+    )
+
+    assert rows == {("B", "A"), (None, "C"), ("D", None)}
 
 
 @pytest.mark.parametrize("non_roleable_item", ("listing__country", "listing__score_kind"))
