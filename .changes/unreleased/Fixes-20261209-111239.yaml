@@ -1,0 +1,6 @@
+kind: Fixes
+body: Escape string literals per SQL dialect when rendering SQL
+time: 2026-12-09T11:12:39.112882+09:00
+custom:
+    Author: dtaniwaki
+    Issue: "8"
